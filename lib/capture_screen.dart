@@ -24,6 +24,7 @@ class _CaptureScreenState extends State<CaptureScreen> {
         List<CameraDescription>? _cameras;
         bool _isCameraInitialized = false;
         bool _isCapturing = false;
+        bool _ocultandoCameraParaAnalise = false;
         int _selectedCameraIndex = 0;
 
         static const int _targetSize = 1424;
@@ -134,11 +135,14 @@ class _CaptureScreenState extends State<CaptureScreen> {
                         await _abrirAjusteComMoldura(context, originalFile);
                         if (fotoAjustada == null || !mounted) return;
 
+                        setState(() => _ocultandoCameraParaAnalise = true);
+
                         _ProcessResult resultado =
                         await _processarRecorteInteligente(fotoAjustada);
 
                         if (resultado.erro != null) {
                                 if (!mounted) return;
+                                setState(() => _ocultandoCameraParaAnalise = false);
                                 ScaffoldMessenger.of(context).showSnackBar(
                                         SnackBar(
                                                 content: Text(resultado.erro!),
@@ -155,9 +159,10 @@ class _CaptureScreenState extends State<CaptureScreen> {
                         debugPrint("Erro ao capturar imagem: $e");
                 } finally {
                         if (mounted && !navegouParaAnalise) {
-                                setState(() => _isCapturing = false);
-                        } else if (mounted && navegouParaAnalise) {
-                                _isCapturing = false;
+                                setState(() {
+                                        _isCapturing = false;
+                                        _ocultandoCameraParaAnalise = false;
+                                });
                         }
                 }
         }
@@ -178,11 +183,14 @@ class _CaptureScreenState extends State<CaptureScreen> {
                                 await _abrirAjusteComMoldura(context, originalFile);
                                 if (fotoAjustada == null || !mounted) return;
 
+                                setState(() => _ocultandoCameraParaAnalise = true);
+
                                 _ProcessResult resultado =
                                 await _processarRecorteInteligente(fotoAjustada);
 
                                 if (resultado.erro != null) {
                                         if (!mounted) return;
+                                        setState(() => _ocultandoCameraParaAnalise = false);
                                         ScaffoldMessenger.of(context).showSnackBar(
                                                 SnackBar(
                                                         content: Text(resultado.erro!),
@@ -197,9 +205,10 @@ class _CaptureScreenState extends State<CaptureScreen> {
                                 await _avancarParaAnalise(resultado.file);
                         } finally {
                                 if (mounted && !navegouParaAnalise) {
-                                        setState(() => _isCapturing = false);
-                                } else if (mounted && navegouParaAnalise) {
-                                        _isCapturing = false;
+                                        setState(() {
+                                                _isCapturing = false;
+                                                _ocultandoCameraParaAnalise = false;
+                                        });
                                 }
                         }
                 }
@@ -211,11 +220,19 @@ class _CaptureScreenState extends State<CaptureScreen> {
             ) async {
                 return Navigator.push<File?>(
                         context,
-                        MaterialPageRoute(
-                                builder: (ctx) => _TelaAjusteMolduraCaptura(
-                                        imageFile: imagemBase,
-                                        targetSize: _targetSize,
-                                ),
+                        PageRouteBuilder(
+                                pageBuilder: (ctx, animation, secondaryAnimation) =>
+                                    _TelaAjusteMolduraCaptura(
+                                            imageFile: imagemBase,
+                                            targetSize: _targetSize,
+                                    ),
+                                transitionsBuilder: (ctx, animation, secondaryAnimation, child) {
+                                        return FadeTransition(
+                                                opacity: CurvedAnimation(parent: animation, curve: Curves.easeOut),
+                                                child: child,
+                                        );
+                                },
+                                transitionDuration: const Duration(milliseconds: 180),
                         ),
                 );
         }
@@ -245,7 +262,7 @@ class _CaptureScreenState extends State<CaptureScreen> {
                 final userEmail = _obterEmailUsuarioAtual();
 
                 if (!mounted) return;
-                await Navigator.pushNamed(
+                await Navigator.pushReplacementNamed(
                         context,
                         '/analysis',
                         arguments: {
@@ -276,8 +293,36 @@ class _CaptureScreenState extends State<CaptureScreen> {
                         body: Stack(
                                 children: [
                                         Positioned.fill(
-                                                child: CameraPreview(_controller!),
+                                                child: Visibility(
+                                                        visible: !_ocultandoCameraParaAnalise,
+                                                        maintainState: true,
+                                                        maintainAnimation: true,
+                                                        child: CameraPreview(_controller!),
+                                                ),
                                         ),
+                                        if (_ocultandoCameraParaAnalise)
+                                                const Positioned.fill(
+                                                        child: ColoredBox(
+                                                                color: Colors.black,
+                                                                child: Center(
+                                                                        child: Column(
+                                                                                mainAxisSize: MainAxisSize.min,
+                                                                                children: [
+                                                                                        CircularProgressIndicator(color: Colors.white),
+                                                                                        SizedBox(height: 12),
+                                                                                        Text(
+                                                                                                'Preparando análise...',
+                                                                                                style: TextStyle(
+                                                                                                        color: Colors.white70,
+                                                                                                        fontSize: 13,
+                                                                                                        fontWeight: FontWeight.w600,
+                                                                                                ),
+                                                                                        ),
+                                                                                ],
+                                                                        ),
+                                                                ),
+                                                        ),
+                                                ),
                                         SafeArea(
                                                 child: Column(
                                                         children: [
@@ -507,7 +552,7 @@ class _TelaAjusteMolduraCapturaState extends State<_TelaAjusteMolduraCaptura> {
                         final outPath =
                             '${widget.imageFile.path}_moldura_${DateTime.now().millisecondsSinceEpoch}.jpg';
                         final File outFile = File(outPath)
-                                ..writeAsBytesSync(img.encodeJpg(finalAlta, quality: 94));
+                                ..writeAsBytesSync(img.encodeJpg(finalAlta, quality: 85));
 
                         if (!mounted) return;
                         Navigator.pop(context, outFile);
