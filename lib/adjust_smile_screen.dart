@@ -5,7 +5,6 @@ import 'package:hive_flutter/hive_flutter.dart';
 import 'package:dental_smile/api_service.dart';
 import 'background.dart';
 import 'plans_screen.dart';
-import 'compare_screen.dart';
 
 class AdjustSmileScreen extends StatefulWidget {
   final File image;
@@ -34,6 +33,7 @@ class _AdjustSmileScreenState extends State<AdjustSmileScreen> {
 
   late String _selectedColor;
   bool _isInit = true;
+  final TransformationController _viewController = TransformationController();
 
   final Map<String, String> _colors = {
     'bl1': 'BL1 Ultra',
@@ -57,6 +57,12 @@ class _AdjustSmileScreenState extends State<AdjustSmileScreen> {
     }
   }
 
+  @override
+  void dispose() {
+    _viewController.dispose();
+    super.dispose();
+  }
+
   String _obterApiKeyAtual() {
     if (widget.userEmail != null && widget.userEmail!.isNotEmpty) {
       return widget.userEmail!;
@@ -65,7 +71,7 @@ class _AdjustSmileScreenState extends State<AdjustSmileScreen> {
     return boxUser.get('email', defaultValue: '') as String;
   }
 
-  // 🔢 Gera ID sequencial DS-101+ usando o contador persistente em box_usuario
+  // Gera ID sequencial DS-101+ usando o contador persistente em box_usuario
   Future<String> _gerarProximoIdSimulacao() async {
     final boxUser = Hive.box('box_usuario');
     final int ultimoId =
@@ -88,6 +94,8 @@ class _AdjustSmileScreenState extends State<AdjustSmileScreen> {
           _creditos = resultado['creditos'] ?? 0;
           _isLoadingCredits = false;
         });
+      } else if (mounted) {
+        setState(() => _isLoadingCredits = false);
       }
     } else {
       final dynamic resDevice = await ApiService.checkOrRegisterDevice();
@@ -132,12 +140,14 @@ class _AdjustSmileScreenState extends State<AdjustSmileScreen> {
 
     String? processedImagePath;
     String? originalPaddedPath;
+    bool simulacaoSucesso = false;
 
     try {
       final boxUser = Hive.box('box_usuario');
-      final deviceId = boxUser.get('device_id',
-          defaultValue: 'device_${DateTime.now().millisecondsSinceEpoch}')
-      as String;
+      final deviceId = boxUser.get(
+        'device_id',
+        defaultValue: 'device_${DateTime.now().millisecondsSinceEpoch}',
+      ) as String;
 
       final resultado = await ApiService.processSmile(
         imageFile: widget.image,
@@ -148,9 +158,10 @@ class _AdjustSmileScreenState extends State<AdjustSmileScreen> {
         deviceId: deviceId,
       );
 
-      if (resultado['success'] == true) {
+      if (resultado['success'] == true && resultado['imagePath'] != null) {
+        simulacaoSucesso = true;
         processedImagePath = resultado['imagePath'];
-        originalPaddedPath = resultado['originalImagePath'];
+        originalPaddedPath = resultado['originalImagePath'] ?? widget.image.path;
 
         if (mounted) {
           setState(() {
@@ -175,6 +186,21 @@ class _AdjustSmileScreenState extends State<AdjustSmileScreen> {
       }
     } catch (e) {
       debugPrint("Falha na chamada do servidor: $e");
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Erro de comunicação ao processar a simulação.'),
+            backgroundColor: Colors.redAccent,
+          ),
+        );
+      }
+    }
+
+    if (!mounted) return;
+    setState(() => _isProcessing = false);
+
+    if (!simulacaoSucesso || processedImagePath == null) {
+      return;
     }
 
     final String idParaEnviar =
@@ -184,21 +210,17 @@ class _AdjustSmileScreenState extends State<AdjustSmileScreen> {
 
     if (!mounted) return;
 
-    processedImagePath ??= widget.image.path;
-    originalPaddedPath ??= widget.image.path;
-
-    setState(() => _isProcessing = false);
-
     Navigator.pushReplacementNamed(
       context,
       '/compare',
       arguments: {
-        'originalPath': originalPaddedPath,
+        'originalPath': originalPaddedPath ?? widget.image.path,
         'processedPath': processedImagePath,
         'color': _colors[_selectedColor] ?? _selectedColor,
         'shape': 'Natural',
         'size': 'Padrão',
         'simulationId': idParaEnviar,
+        'date': DateTime.now().toIso8601String(),
         'userEmail': apiKey,
       },
     );
@@ -213,19 +235,27 @@ class _AdjustSmileScreenState extends State<AdjustSmileScreen> {
         borderRadius: BorderRadius.circular(10),
         border: Border.all(color: Colors.white24),
       ),
-      child: const Row(
+      child: Row(
         children: [
-          Icon(Icons.check_circle_outline, color: Color(0xFF34D399), size: 18),
-          SizedBox(width: 8),
-          Expanded(
+          const Icon(Icons.open_with, color: Color(0xFF34D399), size: 18),
+          const SizedBox(width: 8),
+          const Expanded(
             child: Text(
-              'Enquadramento focado no sorriso: o recorte próximo na boca/nariz é normal e ajuda a IA a detalhar os dentes.',
+              'Arraste ou use pinça na imagem para inspecionar o enquadramento antes de aplicar.',
               style: TextStyle(
                 color: Colors.white,
                 fontSize: 11.5,
                 fontWeight: FontWeight.w500,
               ),
             ),
+          ),
+          IconButton(
+            visualDensity: VisualDensity.compact,
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(),
+            tooltip: 'Resetar zoom',
+            onPressed: () => _viewController.value = Matrix4.identity(),
+            icon: const Icon(Icons.refresh, color: Colors.white70, size: 18),
           ),
         ],
       ),
@@ -379,19 +409,23 @@ class _AdjustSmileScreenState extends State<AdjustSmileScreen> {
                   padding: const EdgeInsets.symmetric(horizontal: 16.0),
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(16),
-                    child: Image.file(
-                      widget.image,
-                      fit: BoxFit.contain,
-                      width: double.infinity,
+                    child: InteractiveViewer(
+                      transformationController: _viewController,
+                      minScale: 1.0,
+                      maxScale: 4.0,
+                      child: Image.file(
+                        widget.image,
+                        fit: BoxFit.contain,
+                        width: double.infinity,
+                        height: double.infinity,
+                      ),
                     ),
                   ),
                 ),
               ),
               const SizedBox(height: 8),
-
               _buildColorGrid(),
               const SizedBox(height: 14),
-
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16.0),
                 child: ElevatedButton.icon(

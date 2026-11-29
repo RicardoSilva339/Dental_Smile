@@ -6,19 +6,21 @@ import 'package:path_provider/path_provider.dart';
 import 'package:device_info_plus/device_info_plus.dart';
 
 class ApiService {
-  // 🌐 Domínio oficial próprio com SSL configurado
+  // Domínio oficial próprio com SSL configurado
   static const String baseUrl = 'https://dentalsmile.ia.br';
 
-  // 🔑 Public Key de Teste do Mercado Pago[cite: 6]
-  // (Depois de validar o cartão, voltar para Produção: 'APP_USR-bcce465a-85ea-4174-95e5-d6c6fcae721f'[cite: 2])
-  static const String mpPublicKey = 'APP_USR-bcce465a-85ea-4174-95e5-d6c6fcae721f';
+  // Public Key ativa do Mercado Pago
+  static const String mpPublicKey =
+      'APP_USR-bcce465a-85ea-4174-95e5-d6c6fcae721f';
 
   static Future<String> _getDeviceId() async {
     final DeviceInfoPlugin deviceInfo = DeviceInfoPlugin();
     try {
       if (Platform.isAndroid) {
         final AndroidDeviceInfo androidInfo = await deviceInfo.androidInfo;
-        return androidInfo.id.isNotEmpty ? androidInfo.id : (androidInfo.device ?? 'android_device');
+        return androidInfo.id.isNotEmpty
+            ? androidInfo.id
+            : (androidInfo.device ?? 'android_device');
       } else if (Platform.isIOS) {
         final IosDeviceInfo iosInfo = await deviceInfo.iosInfo;
         return iosInfo.identifierForVendor ?? 'unknown_ios';
@@ -27,6 +29,21 @@ class ApiService {
       debugPrint("Erro ao obter Device ID: $e");
     }
     return 'unknown_device';
+  }
+
+  static Map<String, dynamic> _decodificarJsonSeguro(String corpo) {
+    try {
+      final decoded = jsonDecode(corpo);
+      if (decoded is Map<String, dynamic>) {
+        return decoded;
+      }
+      return {'success': false, 'error': 'Resposta inesperada do servidor.'};
+    } catch (_) {
+      return {
+        'success': false,
+        'error': 'Resposta inválida do servidor (formato não JSON).',
+      };
+    }
   }
 
   static Future<dynamic> checkOrRegisterDevice() async {
@@ -55,10 +72,13 @@ class ApiService {
           'device_id': deviceId,
         }),
       );
-      return jsonDecode(response.body);
+      return _decodificarJsonSeguro(response.body);
     } catch (e) {
       debugPrint("Erro no registro: $e");
-      return {'success': false, 'error': 'Falha na conexão com o servidor: $e'};
+      return {
+        'success': false,
+        'error': 'Falha na conexão com o servidor: $e',
+      };
     }
   }
 
@@ -80,10 +100,13 @@ class ApiService {
           'device_id': deviceId,
         }),
       );
-      return jsonDecode(response.body);
+      return _decodificarJsonSeguro(response.body);
     } catch (e) {
       debugPrint("Erro ao verificar e-mail: $e");
-      return {'success': false, 'error': 'Falha na conexão com o servidor: $e'};
+      return {
+        'success': false,
+        'error': 'Falha na conexão com o servidor: $e',
+      };
     }
   }
 
@@ -105,10 +128,13 @@ class ApiService {
           'device_id': deviceId,
         }),
       );
-      return jsonDecode(response.body);
+      return _decodificarJsonSeguro(response.body);
     } catch (e) {
       debugPrint("Erro no login: $e");
-      return {'success': false, 'error': 'Falha na conexão com o servidor: $e'};
+      return {
+        'success': false,
+        'error': 'Falha na conexão com o servidor: $e',
+      };
     }
   }
 
@@ -121,10 +147,13 @@ class ApiService {
         headers: {'Content-Type': 'application/json'},
         body: jsonEncode({'email': email}),
       );
-      return jsonDecode(response.body);
+      return _decodificarJsonSeguro(response.body);
     } catch (e) {
       debugPrint("Erro ao solicitar recuperação de senha: $e");
-      return {'success': false, 'error': 'Falha na conexão com o servidor: $e'};
+      return {
+        'success': false,
+        'error': 'Falha na conexão com o servidor: $e',
+      };
     }
   }
 
@@ -145,10 +174,13 @@ class ApiService {
           'nova_senha': novaSenha,
         }),
       );
-      return jsonDecode(response.body);
+      return _decodificarJsonSeguro(response.body);
     } catch (e) {
       debugPrint("Erro ao redefinir senha: $e");
-      return {'success': false, 'error': 'Falha na conexão com o servidor: $e'};
+      return {
+        'success': false,
+        'error': 'Falha na conexão com o servidor: $e',
+      };
     }
   }
 
@@ -165,10 +197,13 @@ class ApiService {
           'device_id': deviceId,
         }),
       );
-      return jsonDecode(response.body);
+      return _decodificarJsonSeguro(response.body);
     } catch (e) {
       debugPrint("Erro ao desconectar aparelhos: $e");
-      return {'success': false, 'error': 'Falha na conexão com o servidor: $e'};
+      return {
+        'success': false,
+        'error': 'Falha na conexão com o servidor: $e',
+      };
     }
   }
 
@@ -186,7 +221,7 @@ class ApiService {
       );
 
       if (response.statusCode == 200) {
-        return jsonDecode(response.body);
+        return _decodificarJsonSeguro(response.body);
       } else {
         return {'success': false, 'error': 'Erro ao buscar créditos'};
       }
@@ -206,7 +241,7 @@ class ApiService {
       );
 
       if (response.statusCode == 200) {
-        final data = jsonDecode(response.body);
+        final data = _decodificarJsonSeguro(response.body);
         return data['success'] == true;
       }
     } catch (e) {
@@ -215,7 +250,7 @@ class ApiService {
     return false;
   }
 
-  // 💳 7. Criar Pagamento Pix via Mercado Pago
+  // 7. Criar Pagamento Pix via Mercado Pago
   static Future<dynamic> criarPagamentoPix({
     required String apiKey,
     required String pacote,
@@ -232,14 +267,17 @@ class ApiService {
           'device_id': deviceId,
         }),
       );
-      return jsonDecode(response.body);
+      return _decodificarJsonSeguro(response.body);
     } catch (e) {
       debugPrint("Erro ao criar pagamento Pix: $e");
-      return {'success': false, 'error': 'Falha na conexão com o servidor: $e'};
+      return {
+        'success': false,
+        'error': 'Falha na conexão com o servidor: $e',
+      };
     }
   }
 
-  // 💳 8. Simular Parcelas do Cartão (1x a 10x com repasse transparente)
+  // 8. Simular Parcelas do Cartão (1x a 10x com repasse transparente)
   static Future<dynamic> simularParcelasCartao({
     required String pacote,
   }) async {
@@ -250,7 +288,7 @@ class ApiService {
         headers: {'Content-Type': 'application/json'},
         body: jsonEncode({'pacote': pacote}),
       );
-      return jsonDecode(response.body);
+      return _decodificarJsonSeguro(response.body);
     } catch (e) {
       debugPrint("Erro ao simular parcelas do cartão: $e");
       return {'success': false, 'error': 'Falha ao consultar parcelas: $e'};
@@ -262,14 +300,16 @@ class ApiService {
     if (numeroLimpo.startsWith('4')) return 'visa';
     if (RegExp(r'^(5[1-5]|2[2-7])').hasMatch(numeroLimpo)) return 'master';
     if (RegExp(r'^(34|37)').hasMatch(numeroLimpo)) return 'amex';
-    if (RegExp(r'^(4011|4312|4389|4514|4576|5041|5066|5067|509|6277|6362|6363|650|6516|6550)').hasMatch(numeroLimpo)) {
+    if (RegExp(
+      r'^(4011|4312|4389|4514|4576|5041|5066|5067|509|6277|6362|6363|650|6516|6550)',
+    ).hasMatch(numeroLimpo)) {
       return 'elo';
     }
     if (RegExp(r'^(606282|3841)').hasMatch(numeroLimpo)) return 'hipercard';
     return 'visa';
   }
 
-  // 🔒 9. Tokeniza os dados do cartão direto no servidor oficial do Mercado Pago
+  // 9. Tokeniza os dados do cartão direto no servidor oficial do Mercado Pago
   static Future<dynamic> gerarTokenCartaoMp({
     required String cardNumber,
     required String cardholderName,
@@ -281,9 +321,12 @@ class ApiService {
     try {
       final numeroLimpo = cardNumber.replaceAll(RegExp(r'\D'), '');
       final cpfLimpo = cpfTitular.replaceAll(RegExp(r'\D'), '');
-      final anoCompleto = expirationYear < 100 ? 2000 + expirationYear : expirationYear;
+      final anoCompleto =
+      expirationYear < 100 ? 2000 + expirationYear : expirationYear;
 
-      final url = Uri.parse('https://api.mercadopago.com/v1/card_tokens?public_key=$mpPublicKey');
+      final url = Uri.parse(
+        'https://api.mercadopago.com/v1/card_tokens?public_key=$mpPublicKey',
+      );
       final response = await http.post(
         url,
         headers: {'Content-Type': 'application/json'},
@@ -297,32 +340,37 @@ class ApiService {
             'identification': {
               'type': 'CPF',
               'number': cpfLimpo,
-            }
-          }
+            },
+          },
         }),
       );
 
-      final data = jsonDecode(response.body);
-      if ((response.statusCode == 200 || response.statusCode == 201) && data['id'] != null) {
+      final data = _decodificarJsonSeguro(response.body);
+      if ((response.statusCode == 200 || response.statusCode == 201) &&
+          data['id'] != null) {
         return {
           'success': true,
           'card_token': data['id'],
           'payment_method_id': detectarBandeiraCartao(numeroLimpo),
         };
       } else {
-        String erroMsg = 'Dados do cartão inválidos. Verifique número, validade e CVV.';
-        if (data is Map && data['cause'] is List && (data['cause'] as List).isNotEmpty) {
+        String erroMsg =
+            'Dados do cartão inválidos. Verifique número, validade e CVV.';
+        if (data['cause'] is List && (data['cause'] as List).isNotEmpty) {
           erroMsg = data['cause'][0]['description'] ?? erroMsg;
         }
         return {'success': false, 'error': erroMsg};
       }
     } catch (e) {
       debugPrint("Erro ao tokenizar cartão no Mercado Pago: $e");
-      return {'success': false, 'error': 'Falha ao validar cartão junto ao Mercado Pago: $e'};
+      return {
+        'success': false,
+        'error': 'Falha ao validar cartão junto ao Mercado Pago: $e',
+      };
     }
   }
 
-  // 💳 10. Criar Pagamento com Cartão de Crédito via Orders API v1
+  // 10. Criar Pagamento com Cartão de Crédito via Orders API v1
   static Future<dynamic> criarPagamentoCartao({
     required String apiKey,
     required String pacote,
@@ -347,10 +395,13 @@ class ApiService {
           'device_id': deviceId,
         }),
       );
-      return jsonDecode(response.body);
+      return _decodificarJsonSeguro(response.body);
     } catch (e) {
       debugPrint("Erro ao processar pagamento com cartão: $e");
-      return {'success': false, 'error': 'Falha na conexão com o servidor de pagamentos: $e'};
+      return {
+        'success': false,
+        'error': 'Falha na conexão com o servidor de pagamentos: $e',
+      };
     }
   }
 
@@ -366,59 +417,77 @@ class ApiService {
     try {
       final url = Uri.parse('$baseUrl/process-smile');
 
-      List<int> imageBytes = await imageFile.readAsBytes();
-      String base64Image = base64Encode(imageBytes);
+      final List<int> imageBytes = await imageFile.readAsBytes();
+      final String base64Image = base64Encode(imageBytes);
 
-      String currentDeviceId = await _getDeviceId();
+      final String effectiveDeviceId =
+      deviceId.trim().isNotEmpty ? deviceId.trim() : await _getDeviceId();
 
-      final response = await http.post(
+      final response = await http
+          .post(
         url,
         headers: {'Content-Type': 'application/json'},
         body: jsonEncode({
           'api_key': apiKey,
-          'device_id': currentDeviceId,
+          'device_id': effectiveDeviceId,
           'image': base64Image,
           'color': color,
           'shape': shape,
           'size': size,
           if (mouthBox != null) 'mouth_box': mouthBox,
         }),
-      ).timeout(const Duration(seconds: 180));
+      )
+          .timeout(const Duration(seconds: 180));
 
-      final data = jsonDecode(response.body);
+      final data = _decodificarJsonSeguro(response.body);
 
-      if (response.statusCode == 200 && data['success'] == true) {
-        String processedBase64 = data['processed_image'];
-        Uint8List decodedBytes = base64Decode(processedBase64);
+      if (response.statusCode == 200 &&
+          data['success'] == true &&
+          data['processed_image'] != null) {
+        final String processedBase64 = data['processed_image'];
+        final Uint8List decodedBytes = base64Decode(processedBase64);
         final tempDir = await getTemporaryDirectory();
-        final fileProcessed = File('${tempDir.path}/processed_${DateTime.now().millisecondsSinceEpoch}.jpg');
+        final fileProcessed = File(
+          '${tempDir.path}/processed_${DateTime.now().millisecondsSinceEpoch}.jpg',
+        );
         await fileProcessed.writeAsBytes(decodedBytes);
 
-        String originalBase64 = data['original_image'];
-        Uint8List decodedOriginalBytes = base64Decode(originalBase64);
-        final fileOriginal = File('${tempDir.path}/original_padded_${DateTime.now().millisecondsSinceEpoch}.jpg');
-        await fileOriginal.writeAsBytes(decodedOriginalBytes);
+        String originalPath = imageFile.path;
+        if (data['original_image'] != null &&
+            data['original_image'].toString().isNotEmpty) {
+          final Uint8List decodedOriginalBytes =
+          base64Decode(data['original_image']);
+          final fileOriginal = File(
+            '${tempDir.path}/original_padded_${DateTime.now().millisecondsSinceEpoch}.jpg',
+          );
+          await fileOriginal.writeAsBytes(decodedOriginalBytes);
+          originalPath = fileOriginal.path;
+        }
 
         return {
           'success': true,
           'imagePath': fileProcessed.path,
-          'originalImagePath': fileOriginal.path,
+          'originalImagePath': originalPath,
           'creditos_restantes': data['creditos_restantes'],
         };
       } else {
         return {
           'success': false,
-          'error': data['error'] ?? 'Erro no servidor (${response.statusCode})',
+          'error':
+          data['error'] ?? 'Erro no servidor (${response.statusCode})',
         };
       }
     } catch (e) {
       debugPrint("Erro no ApiService (processSmile): $e");
 
       String mensagemErro = e.toString();
-      if (mensagemErro.contains('Connection reset by peer') || mensagemErro.contains('SocketException')) {
-        mensagemErro = 'A conexão com o servidor foi interrompida durante o download da imagem. Verifique sua internet e tente novamente.';
+      if (mensagemErro.contains('Connection reset by peer') ||
+          mensagemErro.contains('SocketException')) {
+        mensagemErro =
+        'A conexão com o servidor foi interrompida durante o download da imagem. Verifique sua internet e tente novamente.';
       } else if (mensagemErro.contains('TimeoutException')) {
-        mensagemErro = 'O tempo limite de processamento foi atingido. A IA na nuvem demorou a responder.';
+        mensagemErro =
+        'O tempo limite de processamento foi atingido. A IA na nuvem demorou a responder.';
       }
 
       return {'success': false, 'error': mensagemErro};

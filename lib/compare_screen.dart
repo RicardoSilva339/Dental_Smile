@@ -17,8 +17,11 @@ class CompareScreen extends StatefulWidget {
 }
 
 class _CompareScreenState extends State<CompareScreen>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   double _sliderValue = 0.5; // 0.0 = Original, 1.0 = Com IA
+  bool _isSideBySide = false; // false = Deslizante | true = Lado a lado
+  bool _isAutoSliding = false; // Movimento automatico apenas no modo Deslizante
+
   final TextEditingController _notesController = TextEditingController();
 
   String? _originalPath;
@@ -26,7 +29,7 @@ class _CompareScreenState extends State<CompareScreen>
   String? _selectedColor;
   String? _selectedShape;
   String? _simulationId;
-  String? _simulationDate; // Guarda o timestamp exato (ISO8601 ou data) da simulacao
+  String? _simulationDate;
   String? _userEmail;
 
   bool _isInit = true;
@@ -36,14 +39,19 @@ class _CompareScreenState extends State<CompareScreen>
 
   OverlayEntry? _tipOverlayEntry;
   Timer? _tipDismissTimer;
+
   late final AnimationController _pulseController;
   late final Animation<double> _pulseAnimation;
+
+  late final AnimationController _autoSlideController;
+  late final Animation<double> _autoSlideAnimation;
 
   static const String _kHideHistoryPdfTipKey = 'ocultar_aviso_historico';
 
   @override
   void initState() {
     super.initState();
+
     _pulseController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 700),
@@ -52,6 +60,52 @@ class _CompareScreenState extends State<CompareScreen>
     _pulseAnimation = Tween<double>(begin: 0.75, end: 1.0).animate(
       CurvedAnimation(parent: _pulseController, curve: Curves.easeInOut),
     );
+
+    _autoSlideController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 2800),
+    );
+
+    _autoSlideAnimation = Tween<double>(begin: 0.12, end: 0.88).animate(
+      CurvedAnimation(parent: _autoSlideController, curve: Curves.easeInOut),
+    )..addListener(() {
+      if (_isAutoSliding && !_isSideBySide && mounted) {
+        setState(() {
+          _sliderValue = _autoSlideAnimation.value;
+        });
+      }
+    });
+  }
+
+  void _ativarAutoSlide() {
+    if (_isSideBySide) return;
+    setState(() => _isAutoSliding = true);
+    _autoSlideController.repeat(reverse: true);
+  }
+
+  void _pausarAutoSlide() {
+    if (!_isAutoSliding && !_autoSlideController.isAnimating) return;
+    _autoSlideController.stop();
+    if (mounted) {
+      setState(() => _isAutoSliding = false);
+    }
+  }
+
+  void _alternarAutoSlide() {
+    if (_isAutoSliding) {
+      _pausarAutoSlide();
+    } else {
+      _ativarAutoSlide();
+    }
+  }
+
+  void _alternarModoVisualizacao(bool ladoALado) {
+    if (ladoALado) {
+      _pausarAutoSlide();
+    }
+    setState(() {
+      _isSideBySide = ladoALado;
+    });
   }
 
   Future<Box> _obterBoxSimulacoes() async {
@@ -68,7 +122,6 @@ class _CompareScreenState extends State<CompareScreen>
     return await Hive.openBox('box_usuario');
   }
 
-  // Incrementa estritamente de 1 em 1 (ex.: 110, 111, 112, 113, 114)
   Future<String> _gerarProximoIdSimulacao() async {
     final boxUser = await _obterBoxUsuario();
     final int ultimoId =
@@ -293,7 +346,6 @@ class _CompareScreenState extends State<CompareScreen>
         _selectedShape = args['shape'] ?? 'Natural';
         idRecebido = args['simulationId'] as String?;
 
-        // Recupera a data/hora original salva no historico, se existir
         final rawDate = args['date'] ?? args['createdAt'] ?? args['dataHora'];
         if (rawDate != null && rawDate.toString().trim().isNotEmpty) {
           _simulationDate = rawDate.toString().trim();
@@ -321,7 +373,6 @@ class _CompareScreenState extends State<CompareScreen>
       if (idRecebido != null && idRecebido.trim().isNotEmpty) {
         _simulationId = idRecebido.trim();
         _idInicializado = true;
-        // Se veio do histórico, não precisa re-exibir o aviso de "salvo no histórico"
         _salvouAutomatico = true;
       } else {
         _prepararNovoIdUnico();
@@ -334,12 +385,12 @@ class _CompareScreenState extends State<CompareScreen>
   @override
   void dispose() {
     _removerAvisoHistorico();
+    _autoSlideController.dispose();
     _pulseController.dispose();
     _notesController.dispose();
     super.dispose();
   }
 
-  // Formata a data/hora da simulacao (nunca usa DateTime.now() ao gerar PDF de item salvo)
   String _formatarDataHoraSimulacao(String? dataIsoOuTexto) {
     if (dataIsoOuTexto != null && dataIsoOuTexto.trim().isNotEmpty) {
       final texto = dataIsoOuTexto.trim();
@@ -360,7 +411,6 @@ class _CompareScreenState extends State<CompareScreen>
     return "${now.day.toString().padLeft(2, '0')}/${now.month.toString().padLeft(2, '0')}/${now.year} às ${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}";
   }
 
-  // Converte o codigo Bleach no nome profissional correspondente
   String _obterNomeEscalaBleach(String? corCodigo) {
     if (corCodigo == null) return 'Natural';
     final codigo = corCodigo.toUpperCase().trim();
@@ -385,7 +435,6 @@ class _CompareScreenState extends State<CompareScreen>
     return null;
   }
 
-  // Copia a imagem para o diretorio permanente do app para evitar que o cache apague
   Future<String?> _salvarImagemPermanente(
       String? caminhoTemporario, String prefixoId) async {
     if (caminhoTemporario == null || caminhoTemporario.isEmpty) return null;
@@ -622,6 +671,7 @@ class _CompareScreenState extends State<CompareScreen>
   }
 
   void _abrirPreviewPdf() async {
+    _pausarAutoSlide();
     _removerAvisoHistorico();
 
     final noteText = _notesController.text.trim().isEmpty
@@ -670,6 +720,296 @@ class _CompareScreenState extends State<CompareScreen>
     Navigator.pushNamedAndRemoveUntil(context, '/', (route) => false);
   }
 
+  Widget _buildModoDeslizante(File? originalFile, File? processedFile) {
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxHeight: 380, maxWidth: 380),
+      child: AspectRatio(
+        aspectRatio: 1 / 1,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final containerWidth = constraints.maxWidth;
+            final containerHeight = constraints.maxHeight;
+
+            return GestureDetector(
+              onPanDown: (_) => _pausarAutoSlide(),
+              onPanUpdate: (details) {
+                _pausarAutoSlide();
+                setState(() {
+                  _sliderValue += details.delta.dx / containerWidth;
+                  if (_sliderValue < 0.0) _sliderValue = 0.0;
+                  if (_sliderValue > 1.0) _sliderValue = 1.0;
+                });
+              },
+              onTapDown: (details) {
+                _pausarAutoSlide();
+                final localX = details.localPosition.dx;
+                setState(() {
+                  _sliderValue = (localX / containerWidth).clamp(0.0, 1.0);
+                });
+              },
+              child: Container(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(16),
+                  color: Colors.black,
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withOpacity(0.15),
+                      blurRadius: 10,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(16),
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      if (processedFile != null && processedFile.existsSync())
+                        Image.file(
+                          processedFile,
+                          fit: BoxFit.cover,
+                          alignment: Alignment.center,
+                        )
+                      else
+                        const Center(
+                          child: Text(
+                            'Erro ao carregar imagem processada',
+                            style: TextStyle(color: Colors.white),
+                          ),
+                        ),
+                      if (originalFile != null && originalFile.existsSync())
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: FractionallySizedBox(
+                            widthFactor: _sliderValue,
+                            alignment: Alignment.topLeft,
+                            child: ClipRect(
+                              child: OverflowBox(
+                                alignment: Alignment.topLeft,
+                                minWidth: containerWidth,
+                                maxWidth: containerWidth,
+                                minHeight: containerHeight,
+                                maxHeight: containerHeight,
+                                child: Image.file(
+                                  originalFile,
+                                  width: containerWidth,
+                                  height: containerHeight,
+                                  fit: BoxFit.cover,
+                                  alignment: Alignment.center,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      Positioned(
+                        top: 0,
+                        bottom: 0,
+                        left: (containerWidth * _sliderValue) - 1.5,
+                        child: Container(
+                          width: 3,
+                          color: Colors.white,
+                          child: Stack(
+                            alignment: Alignment.center,
+                            clipBehavior: Clip.none,
+                            children: [
+                              Container(
+                                height: 38,
+                                width: 38,
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  shape: BoxShape.circle,
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: Colors.black.withOpacity(0.3),
+                                      blurRadius: 6,
+                                    ),
+                                  ],
+                                ),
+                                child: const Icon(
+                                  Icons.compare_arrows,
+                                  size: 22,
+                                  color: Colors.indigo,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      Positioned(
+                        top: 12,
+                        left: 12,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withOpacity(0.65),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: const Text(
+                            'Original',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                      ),
+                      Positioned(
+                        top: 12,
+                        right: 12,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: Colors.indigo.withOpacity(0.85),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: const Text(
+                            'Com IA',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCardZoomPinca({
+    required File? file,
+    required String badgeTexto,
+    required Color badgeCor,
+    required String erroTexto,
+  }) {
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(14),
+        color: Colors.black,
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.14),
+            blurRadius: 8,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(14),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            InteractiveViewer(
+              minScale: 1.0,
+              maxScale: 4.5,
+              child: (file != null && file.existsSync())
+                  ? Image.file(
+                file,
+                fit: BoxFit.cover,
+                alignment: Alignment.center,
+              )
+                  : Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(8.0),
+                  child: Text(
+                    erroTexto,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 11,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              top: 8,
+              left: 8,
+              child: IgnorePointer(
+                child: Container(
+                  padding:
+                  const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: badgeCor,
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Text(
+                    badgeTexto,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildModoLadoALado(File? originalFile, File? processedFile) {
+    return Column(
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: AspectRatio(
+                aspectRatio: 1 / 1,
+                child: _buildCardZoomPinca(
+                  file: originalFile,
+                  badgeTexto: 'Original',
+                  badgeCor: Colors.black.withOpacity(0.72),
+                  erroTexto: 'Erro ao carregar original',
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: AspectRatio(
+                aspectRatio: 1 / 1,
+                child: _buildCardZoomPinca(
+                  file: processedFile,
+                  badgeTexto: 'Com IA',
+                  badgeCor: Colors.indigo.withOpacity(0.88),
+                  erroTexto: 'Erro ao carregar simulação',
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        const Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.pinch_outlined, size: 15, color: Colors.black54),
+            SizedBox(width: 6),
+            Text(
+              'Use o movimento de pinça para ampliar e inspecionar os detalhes',
+              style: TextStyle(
+                fontSize: 11.5,
+                color: Colors.black87,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final originalFile = (_originalPath != null && _originalPath!.isNotEmpty)
@@ -685,6 +1025,7 @@ class _CompareScreenState extends State<CompareScreen>
       onPopInvokedWithResult: (didPop, result) async {
         if (didPop || _saindoPeloPopScope) return;
         _saindoPeloPopScope = true;
+        _pausarAutoSlide();
         _removerAvisoHistorico();
         await _garantirSalvoAntesDeSair();
         if (!mounted) return;
@@ -699,6 +1040,7 @@ class _CompareScreenState extends State<CompareScreen>
             IconButton(
               icon: const Icon(Icons.home),
               onPressed: () async {
+                _pausarAutoSlide();
                 _removerAvisoHistorico();
                 await _garantirSalvoAntesDeSair();
                 if (!mounted) return;
@@ -729,178 +1071,113 @@ class _CompareScreenState extends State<CompareScreen>
                   ),
                 const SizedBox(height: 12),
 
-                Center(
-                  child: ConstrainedBox(
-                    constraints:
-                    const BoxConstraints(maxHeight: 400, maxWidth: 400),
-                    child: AspectRatio(
-                      aspectRatio: 1 / 1,
-                      child: InteractiveViewer(
-                        minScale: 1.0,
-                        maxScale: 4.0,
-                        child: LayoutBuilder(
-                          builder: (context, constraints) {
-                            final containerWidth = constraints.maxWidth;
-                            final containerHeight = constraints.maxHeight;
-
-                            return GestureDetector(
-                              onPanUpdate: (details) {
-                                setState(() {
-                                  _sliderValue +=
-                                      details.delta.dx / containerWidth;
-                                  if (_sliderValue < 0.0) _sliderValue = 0.0;
-                                  if (_sliderValue > 1.0) _sliderValue = 1.0;
-                                });
-                              },
-                              onTapDown: (details) {
-                                final localX = details.localPosition.dx;
-                                setState(() {
-                                  _sliderValue =
-                                      (localX / containerWidth).clamp(0.0, 1.0);
-                                });
-                              },
-                              child: Container(
-                                decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(16),
-                                  color: Colors.black,
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: Colors.black.withOpacity(0.15),
-                                      blurRadius: 10,
-                                      offset: const Offset(0, 4),
-                                    ),
-                                  ],
-                                ),
-                                child: ClipRRect(
-                                  borderRadius: BorderRadius.circular(16),
-                                  child: Stack(
-                                    fit: StackFit.expand,
-                                    children: [
-                                      if (processedFile != null &&
-                                          processedFile.existsSync())
-                                        Image.file(
-                                          processedFile,
-                                          fit: BoxFit.cover,
-                                          alignment: Alignment.center,
-                                        )
-                                      else
-                                        const Center(
-                                            child: Text(
-                                                'Erro ao carregar imagem processada',
-                                                style: TextStyle(
-                                                    color: Colors.white))),
-
-                                      if (originalFile != null &&
-                                          originalFile.existsSync())
-                                        Align(
-                                          alignment: Alignment.centerLeft,
-                                          child: FractionallySizedBox(
-                                            widthFactor: _sliderValue,
-                                            alignment: Alignment.topLeft,
-                                            child: ClipRect(
-                                              child: OverflowBox(
-                                                alignment: Alignment.topLeft,
-                                                minWidth: containerWidth,
-                                                maxWidth: containerWidth,
-                                                minHeight: containerHeight,
-                                                maxHeight: containerHeight,
-                                                child: Image.file(
-                                                  originalFile,
-                                                  width: containerWidth,
-                                                  height: containerHeight,
-                                                  fit: BoxFit.cover,
-                                                  alignment: Alignment.center,
-                                                ),
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-
-                                      Positioned(
-                                        top: 0,
-                                        bottom: 0,
-                                        left: (containerWidth * _sliderValue) - 1.5,
-                                        child: Container(
-                                          width: 3,
-                                          color: Colors.white,
-                                          child: Stack(
-                                            alignment: Alignment.center,
-                                            clipBehavior: Clip.none,
-                                            children: [
-                                              Container(
-                                                height: 38,
-                                                width: 38,
-                                                decoration: BoxDecoration(
-                                                  color: Colors.white,
-                                                  shape: BoxShape.circle,
-                                                  boxShadow: [
-                                                    BoxShadow(
-                                                      color: Colors.black
-                                                          .withOpacity(0.3),
-                                                      blurRadius: 6,
-                                                    )
-                                                  ],
-                                                ),
-                                                child: const Icon(
-                                                  Icons.compare_arrows,
-                                                  size: 22,
-                                                  color: Colors.indigo,
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                      ),
-
-                                      Positioned(
-                                        top: 12,
-                                        left: 12,
-                                        child: Container(
-                                          padding: const EdgeInsets.symmetric(
-                                              horizontal: 10, vertical: 4),
-                                          decoration: BoxDecoration(
-                                            color: Colors.black.withOpacity(0.65),
-                                            borderRadius: BorderRadius.circular(6),
-                                          ),
-                                          child: const Text(
-                                            'Original',
-                                            style: TextStyle(
-                                                color: Colors.white,
-                                                fontSize: 11,
-                                                fontWeight: FontWeight.bold),
-                                          ),
-                                        ),
-                                      ),
-
-                                      Positioned(
-                                        top: 12,
-                                        right: 12,
-                                        child: Container(
-                                          padding: const EdgeInsets.symmetric(
-                                              horizontal: 10, vertical: 4),
-                                          decoration: BoxDecoration(
-                                            color: Colors.indigo.withOpacity(0.85),
-                                            borderRadius: BorderRadius.circular(6),
-                                          ),
-                                          child: const Text(
-                                            'Com IA',
-                                            style: TextStyle(
-                                                color: Colors.white,
-                                                fontSize: 11,
-                                                fontWeight: FontWeight.bold),
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            );
-                          },
+                // Alternancia entre Deslizante e Lado a lado antes do PDF
+                Container(
+                  padding: const EdgeInsets.all(4),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withOpacity(0.88),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: Colors.indigo.withOpacity(0.2)),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: ChoiceChip(
+                          label: const Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(Icons.compare_arrows, size: 17),
+                              SizedBox(width: 6),
+                              Text('Deslizante'),
+                            ],
+                          ),
+                          selected: !_isSideBySide,
+                          selectedColor: const Color(0xFF5C6BC0),
+                          labelStyle: TextStyle(
+                            color: !_isSideBySide ? Colors.white : Colors.black87,
+                            fontWeight: FontWeight.w600,
+                          ),
+                          iconTheme: IconThemeData(
+                            color: !_isSideBySide ? Colors.white : Colors.black87,
+                          ),
+                          onSelected: (_) => _alternarModoVisualizacao(false),
                         ),
                       ),
-                    ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: ChoiceChip(
+                          label: const Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(Icons.view_column_outlined, size: 17),
+                              SizedBox(width: 6),
+                              Text('Lado a lado'),
+                            ],
+                          ),
+                          selected: _isSideBySide,
+                          selectedColor: const Color(0xFF5C6BC0),
+                          labelStyle: TextStyle(
+                            color: _isSideBySide ? Colors.white : Colors.black87,
+                            fontWeight: FontWeight.w600,
+                          ),
+                          iconTheme: IconThemeData(
+                            color: _isSideBySide ? Colors.white : Colors.black87,
+                          ),
+                          onSelected: (_) => _alternarModoVisualizacao(true),
+                        ),
+                      ),
+                    ],
                   ),
+                ),
+
+                // Controle automatico exclusivo do modo Deslizante
+                if (!_isSideBySide) ...[
+                  const SizedBox(height: 10),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          backgroundColor: Colors.white.withOpacity(0.9),
+                          foregroundColor: _isAutoSliding
+                              ? Colors.indigo
+                              : Colors.black87,
+                          side: BorderSide(
+                            color: _isAutoSliding
+                                ? Colors.indigo
+                                : Colors.grey.shade400,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                        ),
+                        onPressed: _alternarAutoSlide,
+                        icon: Icon(
+                          _isAutoSliding
+                              ? Icons.pause_circle_outline
+                              : Icons.play_circle_outline,
+                          size: 18,
+                        ),
+                        label: Text(
+                          _isAutoSliding
+                              ? 'Pausar movimento automático'
+                              : 'Movimento automático',
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+
+                const SizedBox(height: 12),
+
+                Center(
+                  child: _isSideBySide
+                      ? _buildModoLadoALado(originalFile, processedFile)
+                      : _buildModoDeslizante(originalFile, processedFile),
                 ),
 
                 const SizedBox(height: 16),
@@ -932,6 +1209,7 @@ class _CompareScreenState extends State<CompareScreen>
                           ),
                         ),
                         onPressed: () async {
+                          _pausarAutoSlide();
                           _removerAvisoHistorico();
                           await _garantirSalvoAntesDeSair();
                           if (!mounted) return;

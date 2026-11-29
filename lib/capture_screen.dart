@@ -26,6 +26,7 @@ class _CaptureScreenState extends State<CaptureScreen> {
         bool _isCapturing = false;
         int _selectedCameraIndex = 0;
 
+        static const int _targetSize = 1424;
         static const String _kHideCaptureInstructionsKey =
             'ocultar_instrucoes_captura';
 
@@ -70,7 +71,7 @@ class _CaptureScreenState extends State<CaptureScreen> {
 
                                 _controller = CameraController(
                                         _cameras![cameraIndex],
-                                        ResolutionPreset.high,
+                                        ResolutionPreset.veryHigh,
                                         enableAudio: false,
                                 );
 
@@ -127,8 +128,13 @@ class _CaptureScreenState extends State<CaptureScreen> {
                         final XFile picture = await _controller!.takePicture();
                         File originalFile = File(picture.path);
 
+                        if (!mounted) return;
+                        final File? fotoAjustada =
+                        await _abrirAjusteComMoldura(context, originalFile);
+                        if (fotoAjustada == null || !mounted) return;
+
                         _ProcessResult resultado =
-                        await _processarRecorteInteligente(originalFile);
+                        await _processarRecorteInteligente(fotoAjustada);
 
                         if (resultado.erro != null) {
                                 if (!mounted) return;
@@ -158,8 +164,14 @@ class _CaptureScreenState extends State<CaptureScreen> {
                         setState(() => _isCapturing = true);
                         try {
                                 File originalFile = File(pickedFile.path);
+
+                                if (!mounted) return;
+                                final File? fotoAjustada =
+                                await _abrirAjusteComMoldura(context, originalFile);
+                                if (fotoAjustada == null || !mounted) return;
+
                                 _ProcessResult resultado =
-                                await _processarRecorteInteligente(originalFile);
+                                await _processarRecorteInteligente(fotoAjustada);
 
                                 if (resultado.erro != null) {
                                         if (!mounted) return;
@@ -178,6 +190,21 @@ class _CaptureScreenState extends State<CaptureScreen> {
                                 if (mounted) setState(() => _isCapturing = false);
                         }
                 }
+        }
+
+        Future<File?> _abrirAjusteComMoldura(
+            BuildContext context,
+            File imagemBase,
+            ) async {
+                return Navigator.push<File?>(
+                        context,
+                        MaterialPageRoute(
+                                builder: (ctx) => _TelaAjusteMolduraCaptura(
+                                        imageFile: imagemBase,
+                                        targetSize: _targetSize,
+                                ),
+                        ),
+                );
         }
 
         Future<_ProcessResult> _processarRecorteInteligente(
@@ -203,7 +230,6 @@ class _CaptureScreenState extends State<CaptureScreen> {
                                 );
                         }
 
-                        final Face face = faces.first;
                         final bytes = await imagemOriginal.readAsBytes();
                         final img.Image? imagemDecodificada = img.decodeImage(bytes);
                         if (imagemDecodificada == null) {
@@ -213,60 +239,19 @@ class _CaptureScreenState extends State<CaptureScreen> {
                                 );
                         }
 
-                        int larguraImg = imagemDecodificada.width;
-                        int alturaImg = imagemDecodificada.height;
+                        final img.Image imagemOrientada =
+                        img.bakeOrientation(imagemDecodificada);
 
-                        final bottomMouth = face.landmarks[FaceLandmarkType.bottomMouth]?.position;
-                        final leftMouth = face.landmarks[FaceLandmarkType.leftMouth]?.position;
-                        final rightMouth = face.landmarks[FaceLandmarkType.rightMouth]?.position;
-
-                        int centroX;
-                        int centroY;
-
-                        if (leftMouth != null && rightMouth != null && bottomMouth != null) {
-                                centroX = ((leftMouth.x + rightMouth.x) / 2).toInt();
-                                centroY = ((leftMouth.y + bottomMouth.y) / 2).toInt();
-                        } else {
-                                final boundingBox = face.boundingBox;
-                                centroX = boundingBox.center.dx.toInt();
-                                centroY = (boundingBox.top + (boundingBox.height * 0.70)).toInt();
-                        }
-
-                        int tamanhoQuadrado = (face.boundingBox.height * 0.85).toInt();
-
-                        if (tamanhoQuadrado > larguraImg) tamanhoQuadrado = larguraImg;
-                        if (tamanhoQuadrado > alturaImg) tamanhoQuadrado = alturaImg;
-
-                        int offsetX = centroX - (tamanhoQuadrado ~/ 2);
-                        int offsetY = centroY - (tamanhoQuadrado ~/ 2);
-
-                        if (offsetX < 0) offsetX = 0;
-                        if (offsetY < 0) offsetY = 0;
-                        if (offsetX + tamanhoQuadrado > larguraImg) {
-                                offsetX = larguraImg - tamanhoQuadrado;
-                        }
-                        if (offsetY + tamanhoQuadrado > alturaImg) {
-                                offsetY = alturaImg - tamanhoQuadrado;
-                        }
-
-                        img.Image imagemCropped = img.copyCrop(
-                                imagemDecodificada,
-                                x: offsetX,
-                                y: offsetY,
-                                width: tamanhoQuadrado,
-                                height: tamanhoQuadrado,
+                        final img.Image imagemFinal = img.copyResize(
+                                imagemOrientada,
+                                width: _targetSize,
+                                height: _targetSize,
+                                interpolation: img.Interpolation.cubic,
                         );
 
-                        img.Image imagemFinal = img.copyResize(
-                                imagemCropped,
-                                width: 512,
-                                height: 512,
-                                interpolation: img.Interpolation.linear,
-                        );
-
-                        final targetPath = '${imagemOriginal.path}_mlkit_smile.jpg';
+                        final targetPath = '${imagemOriginal.path}_smile_2mp.jpg';
                         File arquivoFinal = File(targetPath)
-                                ..writeAsBytesSync(img.encodeJpg(imagemFinal, quality: 90));
+                                ..writeAsBytesSync(img.encodeJpg(imagemFinal, quality: 94));
 
                         return _ProcessResult(file: arquivoFinal);
                 } catch (e) {
@@ -364,7 +349,7 @@ class _CaptureScreenState extends State<CaptureScreen> {
                                                                                         ),
                                                                                         SizedBox(width: 7),
                                                                                         Text(
-                                                                                                '40–60 cm • Enquadre o rosto inteiro',
+                                                                                                '40–60 cm • Ajuste na moldura após capturar',
                                                                                                 style: TextStyle(
                                                                                                         color: Colors.white,
                                                                                                         fontSize: 12.5,
@@ -426,6 +411,256 @@ class _CaptureScreenState extends State<CaptureScreen> {
                                                 ),
                                         ),
                                 ],
+                        ),
+                );
+        }
+}
+
+class _TelaAjusteMolduraCaptura extends StatefulWidget {
+        final File imageFile;
+        final int targetSize;
+
+        const _TelaAjusteMolduraCaptura({
+                required this.imageFile,
+                required this.targetSize,
+        });
+
+        @override
+        State<_TelaAjusteMolduraCaptura> createState() =>
+            _TelaAjusteMolduraCapturaState();
+}
+
+class _TelaAjusteMolduraCapturaState extends State<_TelaAjusteMolduraCaptura> {
+        final TransformationController _transformationController =
+        TransformationController();
+        final GlobalKey _molduraKey = GlobalKey();
+        bool _salvando = false;
+
+        @override
+        void dispose() {
+                _transformationController.dispose();
+                super.dispose();
+        }
+
+        Future<void> _confirmarEnquadramento() async {
+                if (_salvando) return;
+                setState(() => _salvando = true);
+
+                try {
+                        final bytes = await widget.imageFile.readAsBytes();
+                        final img.Image? decodificada = img.decodeImage(bytes);
+                        if (decodificada == null) {
+                                if (!mounted) return;
+                                Navigator.pop(context, widget.imageFile);
+                                return;
+                        }
+
+                        final img.Image imagem = img.bakeOrientation(decodificada);
+                        final box =
+                        _molduraKey.currentContext?.findRenderObject() as RenderBox?;
+
+                        if (box == null || !box.hasSize || box.size.width <= 0) {
+                                if (!mounted) return;
+                                Navigator.pop(context, widget.imageFile);
+                                return;
+                        }
+
+                        final double boxW = box.size.width;
+                        final double boxH = box.size.height;
+
+                        final double imgAspect = imagem.width / imagem.height;
+                        final double boxAspect = boxW / boxH;
+
+                        double baseW;
+                        double baseH;
+                        double baseOffsetX;
+                        double baseOffsetY;
+
+                        if (imgAspect > boxAspect) {
+                                baseW = boxW;
+                                baseH = boxW / imgAspect;
+                                baseOffsetX = 0;
+                                baseOffsetY = (boxH - baseH) / 2.0;
+                        } else {
+                                baseH = boxH;
+                                baseW = boxH * imgAspect;
+                                baseOffsetX = (boxW - baseW) / 2.0;
+                                baseOffsetY = 0;
+                        }
+
+                        final Matrix4 inv =
+                        Matrix4.inverted(_transformationController.value);
+
+                        Offset toImageCoord(Offset framePt) {
+                                final Offset localPt = MatrixUtils.transformPoint(inv, framePt);
+                                final double nx = ((localPt.dx - baseOffsetX) / baseW).clamp(0.0, 1.0);
+                                final double ny = ((localPt.dy - baseOffsetY) / baseH).clamp(0.0, 1.0);
+                                return Offset(nx * imagem.width, ny * imagem.height);
+                        }
+
+                        final Offset pTopLeft = toImageCoord(Offset.zero);
+                        final Offset pBottomRight = toImageCoord(Offset(boxW, boxH));
+
+                        int cropX = pTopLeft.dx.floor().clamp(0, imagem.width - 1);
+                        int cropY = pTopLeft.dy.floor().clamp(0, imagem.height - 1);
+                        int cropW = (pBottomRight.dx - pTopLeft.dx).round();
+                        int cropH = (pBottomRight.dy - pTopLeft.dy).round();
+
+                        if (cropW < 64) cropW = imagem.width;
+                        if (cropH < 64) cropH = imagem.height;
+                        if (cropX + cropW > imagem.width) cropW = imagem.width - cropX;
+                        if (cropY + cropH > imagem.height) cropH = imagem.height - cropY;
+
+                        final img.Image recortada = img.copyCrop(
+                                imagem,
+                                x: cropX,
+                                y: cropY,
+                                width: cropW,
+                                height: cropH,
+                        );
+
+                        final img.Image finalAlta = img.copyResize(
+                                recortada,
+                                width: widget.targetSize,
+                                height: widget.targetSize,
+                                interpolation: img.Interpolation.cubic,
+                        );
+
+                        final outPath =
+                            '${widget.imageFile.path}_moldura_${DateTime.now().millisecondsSinceEpoch}.jpg';
+                        final File outFile = File(outPath)
+                                ..writeAsBytesSync(img.encodeJpg(finalAlta, quality: 94));
+
+                        if (!mounted) return;
+                        Navigator.pop(context, outFile);
+                } catch (e) {
+                        debugPrint("Erro ao recortar moldura: $e");
+                        if (!mounted) return;
+                        Navigator.pop(context, widget.imageFile);
+                } finally {
+                        if (mounted) setState(() => _salvando = false);
+                }
+        }
+
+        @override
+        Widget build(BuildContext context) {
+                return Scaffold(
+                        backgroundColor: Colors.black,
+                        appBar: AppBar(
+                                title: const Text('Ajustar na Moldura'),
+                                backgroundColor: const Color(0xFF5C6BC0),
+                                foregroundColor: Colors.white,
+                                actions: [
+                                        IconButton(
+                                                tooltip: 'Resetar enquadramento',
+                                                onPressed: () =>
+                                                _transformationController.value = Matrix4.identity(),
+                                                icon: const Icon(Icons.refresh),
+                                        ),
+                                ],
+                        ),
+                        body: SafeArea(
+                                child: Column(
+                                        children: [
+                                                const Padding(
+                                                        padding: EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                                                        child: Text(
+                                                                'Arraste ou use pinça com o dedo para posicionar olhos, testa ou sorriso dentro da moldura.',
+                                                                textAlign: TextAlign.center,
+                                                                style: TextStyle(
+                                                                        color: Colors.white70,
+                                                                        fontSize: 12.5,
+                                                                        fontWeight: FontWeight.w500,
+                                                                ),
+                                                        ),
+                                                ),
+                                                Expanded(
+                                                        child: Center(
+                                                                child: Padding(
+                                                                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                                                                        child: AspectRatio(
+                                                                                aspectRatio: 1 / 1,
+                                                                                child: Container(
+                                                                                        key: _molduraKey,
+                                                                                        decoration: BoxDecoration(
+                                                                                                color: const Color(0xFF111827),
+                                                                                                borderRadius: BorderRadius.circular(18),
+                                                                                                border: Border.all(
+                                                                                                        color: Colors.amberAccent,
+                                                                                                        width: 2.5,
+                                                                                                ),
+                                                                                        ),
+                                                                                        child: ClipRRect(
+                                                                                                borderRadius: BorderRadius.circular(16),
+                                                                                                child: InteractiveViewer(
+                                                                                                        transformationController: _transformationController,
+                                                                                                        minScale: 0.7,
+                                                                                                        maxScale: 4.0,
+                                                                                                        boundaryMargin: const EdgeInsets.all(120),
+                                                                                                        child: Image.file(
+                                                                                                                widget.imageFile,
+                                                                                                                fit: BoxFit.contain,
+                                                                                                        ),
+                                                                                                ),
+                                                                                        ),
+                                                                                ),
+                                                                        ),
+                                                                ),
+                                                        ),
+                                                ),
+                                                Padding(
+                                                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+                                                        child: Row(
+                                                                children: [
+                                                                        Expanded(
+                                                                                child: OutlinedButton(
+                                                                                        style: OutlinedButton.styleFrom(
+                                                                                                foregroundColor: Colors.white,
+                                                                                                side: const BorderSide(color: Colors.white54),
+                                                                                                padding: const EdgeInsets.symmetric(vertical: 14),
+                                                                                                shape: RoundedRectangleBorder(
+                                                                                                        borderRadius: BorderRadius.circular(12),
+                                                                                                ),
+                                                                                        ),
+                                                                                        onPressed:
+                                                                                        _salvando ? null : () => Navigator.pop(context, null),
+                                                                                        child: const Text('Refazer'),
+                                                                                ),
+                                                                        ),
+                                                                        const SizedBox(width: 14),
+                                                                        Expanded(
+                                                                                flex: 2,
+                                                                                child: ElevatedButton.icon(
+                                                                                        style: ElevatedButton.styleFrom(
+                                                                                                backgroundColor: const Color(0xFF5C6BC0),
+                                                                                                foregroundColor: Colors.white,
+                                                                                                padding: const EdgeInsets.symmetric(vertical: 14),
+                                                                                                shape: RoundedRectangleBorder(
+                                                                                                        borderRadius: BorderRadius.circular(12),
+                                                                                                ),
+                                                                                        ),
+                                                                                        onPressed: _salvando ? null : _confirmarEnquadramento,
+                                                                                        icon: _salvando
+                                                                                            ? const SizedBox(
+                                                                                                width: 18,
+                                                                                                height: 18,
+                                                                                                child: CircularProgressIndicator(
+                                                                                                        color: Colors.white,
+                                                                                                        strokeWidth: 2,
+                                                                                                ),
+                                                                                        )
+                                                                                            : const Icon(Icons.check),
+                                                                                        label: Text(
+                                                                                                _salvando ? 'Aplicando...' : 'Usar Enquadramento',
+                                                                                                style: const TextStyle(fontWeight: FontWeight.bold),
+                                                                                        ),
+                                                                                ),
+                                                                        ),
+                                                                ],
+                                                        ),
+                                                ),
+                                        ],
+                                ),
                         ),
                 );
         }
