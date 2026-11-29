@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:path_provider/path_provider.dart';
@@ -21,6 +22,12 @@ class _CompareScreenState extends State<CompareScreen>
   double _sliderValue = 0.5; // 0.0 = Original, 1.0 = Com IA
   bool _isSideBySide = false; // false = Deslizante | true = Superior/Inferior (com pinca)
   bool _isAutoSliding = false; // Movimento automatico apenas no modo Deslizante
+  bool _isPinchingCard = false; // Trava o scroll da tela durante gesto de pinca
+
+  final TransformationController _beforeZoomController =
+  TransformationController();
+  final TransformationController _afterZoomController =
+  TransformationController();
 
   final TextEditingController _notesController = TextEditingController();
 
@@ -102,6 +109,12 @@ class _CompareScreenState extends State<CompareScreen>
   void _alternarModoVisualizacao(bool empilhadoComPinca) {
     if (empilhadoComPinca) {
       _pausarAutoSlide();
+    } else {
+      _beforeZoomController.value = Matrix4.identity();
+      _afterZoomController.value = Matrix4.identity();
+      if (_isPinchingCard) {
+        setState(() => _isPinchingCard = false);
+      }
     }
     setState(() {
       _isSideBySide = empilhadoComPinca;
@@ -387,6 +400,8 @@ class _CompareScreenState extends State<CompareScreen>
     _removerAvisoHistorico();
     _autoSlideController.dispose();
     _pulseController.dispose();
+    _beforeZoomController.dispose();
+    _afterZoomController.dispose();
     _notesController.dispose();
     super.dispose();
   }
@@ -888,12 +903,50 @@ class _CompareScreenState extends State<CompareScreen>
 
   Widget _buildCardZoomPinca({
     required File? file,
+    required TransformationController controller,
     required String badgeTexto,
     required Color badgeCor,
     required String erroTexto,
   }) {
+    Offset startFocalPoint = Offset.zero;
+    Matrix4 startMatrix = Matrix4.identity();
+
+    void handleScaleStart(ScaleStartDetails details) {
+      startFocalPoint = details.focalPoint;
+      startMatrix = controller.value.clone();
+      if (!_isPinchingCard && mounted) {
+        setState(() => _isPinchingCard = true);
+      }
+    }
+
+    void handleScaleUpdate(ScaleUpdateDetails details) {
+      final double currentScale = startMatrix.getMaxScaleOnAxis();
+      final double nextScale =
+      (currentScale * details.scale).clamp(1.0, 4.5);
+
+      final Offset focalDelta = details.focalPoint - startFocalPoint;
+      final Matrix4 nextMatrix = Matrix4.identity()
+        ..translate(
+          startMatrix.getTranslation().x + focalDelta.dx,
+          startMatrix.getTranslation().y + focalDelta.dy,
+        )
+        ..scale(nextScale);
+
+      if (nextScale <= 1.01) {
+        controller.value = Matrix4.identity();
+      } else {
+        controller.value = nextMatrix;
+      }
+    }
+
+    void handleScaleEnd(ScaleEndDetails details) {
+      if (_isPinchingCard && mounted) {
+        setState(() => _isPinchingCard = false);
+      }
+    }
+
     return Container(
-      height: 290,
+      height: 300,
       width: double.infinity,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(14),
@@ -911,24 +964,45 @@ class _CompareScreenState extends State<CompareScreen>
         child: Stack(
           fit: StackFit.expand,
           children: [
-            InteractiveViewer(
-              minScale: 1.0,
-              maxScale: 4.5,
-              child: (file != null && file.existsSync())
-                  ? Image.file(
-                file,
-                fit: BoxFit.contain,
-                alignment: Alignment.center,
-              )
-                  : Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(8.0),
-                  child: Text(
-                    erroTexto,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 11,
+            RawGestureDetector(
+              behavior: HitTestBehavior.opaque,
+              gestures: {
+                ScaleGestureRecognizer:
+                GestureRecognizerFactoryWithHandlers<ScaleGestureRecognizer>(
+                      () => ScaleGestureRecognizer(),
+                      (ScaleGestureRecognizer instance) {
+                    instance
+                      ..onStart = handleScaleStart
+                      ..onUpdate = handleScaleUpdate
+                      ..onEnd = handleScaleEnd;
+                  },
+                ),
+              },
+              child: AnimatedBuilder(
+                animation: controller,
+                builder: (context, child) {
+                  return Transform(
+                    transform: controller.value,
+                    alignment: Alignment.center,
+                    child: child,
+                  );
+                },
+                child: (file != null && file.existsSync())
+                    ? Image.file(
+                  file,
+                  fit: BoxFit.contain,
+                  alignment: Alignment.center,
+                )
+                    : Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(8.0),
+                    child: Text(
+                      erroTexto,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 11,
+                      ),
                     ),
                   ),
                 ),
@@ -956,6 +1030,26 @@ class _CompareScreenState extends State<CompareScreen>
                 ),
               ),
             ),
+            Positioned(
+              top: 6,
+              right: 6,
+              child: Material(
+                color: Colors.black54,
+                borderRadius: BorderRadius.circular(20),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(20),
+                  onTap: () => controller.value = Matrix4.identity(),
+                  child: const Padding(
+                    padding: EdgeInsets.all(6),
+                    child: Icon(
+                      Icons.refresh,
+                      color: Colors.white,
+                      size: 16,
+                    ),
+                  ),
+                ),
+              ),
+            ),
           ],
         ),
       ),
@@ -967,6 +1061,7 @@ class _CompareScreenState extends State<CompareScreen>
       children: [
         _buildCardZoomPinca(
           file: originalFile,
+          controller: _beforeZoomController,
           badgeTexto: 'Antes (Original)',
           badgeCor: Colors.black.withOpacity(0.75),
           erroTexto: 'Erro ao carregar original',
@@ -974,6 +1069,7 @@ class _CompareScreenState extends State<CompareScreen>
         const SizedBox(height: 12),
         _buildCardZoomPinca(
           file: processedFile,
+          controller: _afterZoomController,
           badgeTexto: 'Depois (Com IA)',
           badgeCor: Colors.indigo.withOpacity(0.88),
           erroTexto: 'Erro ao carregar simulação',
@@ -986,7 +1082,7 @@ class _CompareScreenState extends State<CompareScreen>
             SizedBox(width: 6),
             Flexible(
               child: Text(
-                'Fotos em cima e embaixo com pinça para ampliar; toque em "Deslizante" para voltar',
+                'Faça o movimento de pinça em cima ou embaixo para ampliar; toque em "Deslizante" para voltar',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 11.5,
@@ -1042,6 +1138,9 @@ class _CompareScreenState extends State<CompareScreen>
         ),
         body: Background(
           child: SingleChildScrollView(
+            physics: _isPinchingCard
+                ? const NeverScrollableScrollPhysics()
+                : const ClampingScrollPhysics(),
             padding: const EdgeInsets.all(16.0),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.center,

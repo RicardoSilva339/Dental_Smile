@@ -209,37 +209,21 @@ class _CaptureScreenState extends State<CaptureScreen> {
         }
 
         Future<_ProcessResult> _processarRecorteInteligente(
-            File imagemOriginal,
+            File imagemAjustada,
             ) async {
                 try {
-                        final bytes = await imagemOriginal.readAsBytes();
-                        final img.Image? imagemDecodificada = img.decodeImage(bytes);
-                        if (imagemDecodificada == null) {
+                        if (!imagemAjustada.existsSync() || await imagemAjustada.length() == 0) {
                                 return _ProcessResult(
-                                        file: imagemOriginal,
-                                        erro: "Falha ao ler a imagem.",
+                                        file: imagemAjustada,
+                                        erro: "Falha ao ler a imagem ajustada.",
                                 );
                         }
 
-                        final img.Image imagemOrientada =
-                        img.bakeOrientation(imagemDecodificada);
-
-                        final img.Image imagemFinal = img.copyResize(
-                                imagemOrientada,
-                                width: _targetSize,
-                                height: _targetSize,
-                                interpolation: img.Interpolation.cubic,
-                        );
-
-                        final targetPath = '${imagemOriginal.path}_smile_2mp.jpg';
-                        File arquivoFinal = File(targetPath)
-                                ..writeAsBytesSync(img.encodeJpg(imagemFinal, quality: 94));
-
-                        return _ProcessResult(file: arquivoFinal);
+                        return _ProcessResult(file: imagemAjustada);
                 } catch (e) {
                         debugPrint("Erro no processamento da imagem: $e");
                         return _ProcessResult(
-                                file: imagemOriginal,
+                                file: imagemAjustada,
                                 erro: "Erro ao processar o enquadramento da foto.",
                         );
                 }
