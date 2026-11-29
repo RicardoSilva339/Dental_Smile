@@ -1137,12 +1137,23 @@ class _CompareScreenState extends State<CompareScreen>
                       children: [
                         Expanded(
                           child: ChoiceChip(
+                            labelPadding:
+                            const EdgeInsets.symmetric(horizontal: 6),
                             label: const Row(
                               mainAxisAlignment: MainAxisAlignment.center,
+                              mainAxisSize: MainAxisSize.min,
                               children: [
-                                Icon(Icons.compare_arrows, size: 17),
-                                SizedBox(width: 6),
-                                Text('Deslizante'),
+                                Icon(Icons.compare_arrows, size: 16),
+                                SizedBox(width: 5),
+                                Flexible(
+                                  child: Text(
+                                    'Deslizante',
+                                    maxLines: 1,
+                                    softWrap: false,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(fontSize: 12.5),
+                                  ),
+                                ),
                               ],
                             ),
                             selected: !_isSideBySide,
@@ -1163,12 +1174,23 @@ class _CompareScreenState extends State<CompareScreen>
                         const SizedBox(width: 8),
                         Expanded(
                           child: ChoiceChip(
+                            labelPadding:
+                            const EdgeInsets.symmetric(horizontal: 6),
                             label: const Row(
                               mainAxisAlignment: MainAxisAlignment.center,
+                              mainAxisSize: MainAxisSize.min,
                               children: [
-                                Icon(Icons.view_agenda_outlined, size: 17),
-                                SizedBox(width: 6),
-                                Text('Cima / Baixo'),
+                                Icon(Icons.view_agenda_outlined, size: 16),
+                                SizedBox(width: 5),
+                                Flexible(
+                                  child: Text(
+                                    'Cima / Baixo',
+                                    maxLines: 1,
+                                    softWrap: false,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(fontSize: 12.5),
+                                  ),
+                                ),
                               ],
                             ),
                             selected: _isSideBySide,
@@ -1242,18 +1264,43 @@ class _CompareScreenState extends State<CompareScreen>
 
                   const SizedBox(height: 16),
 
-                  TextField(
-                    controller: _notesController,
-                    maxLines: 3,
-                    decoration: InputDecoration(
-                      labelText: 'Observações do Dentista',
-                      hintText: 'Insira as notas clínicas ou recomendações...',
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Padding(
+                        padding: EdgeInsets.only(left: 4, bottom: 6),
+                        child: Text(
+                          'Observações do Dentista',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            color: Colors.black87,
+                          ),
+                        ),
                       ),
-                      filled: true,
-                      fillColor: Colors.white.withOpacity(0.9),
-                    ),
+                      TextField(
+                        controller: _notesController,
+                        maxLines: 3,
+                        decoration: InputDecoration(
+                          hintText:
+                          'Insira as notas clínicas ou recomendações...',
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: BorderSide(color: Colors.grey.shade400),
+                          ),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: const BorderSide(
+                                color: Color(0xFF5C6BC0), width: 1.8),
+                          ),
+                          filled: true,
+                          fillColor: Colors.white.withOpacity(0.95),
+                        ),
+                      ),
+                    ],
                   ),
 
                   const SizedBox(height: 20),
