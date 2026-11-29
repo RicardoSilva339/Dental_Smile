@@ -19,7 +19,7 @@ class CompareScreen extends StatefulWidget {
 class _CompareScreenState extends State<CompareScreen>
     with TickerProviderStateMixin {
   double _sliderValue = 0.5; // 0.0 = Original, 1.0 = Com IA
-  bool _isSideBySide = false; // false = Deslizante | true = Lado a lado
+  bool _isSideBySide = false; // false = Deslizante | true = Superior/Inferior (com pinca)
   bool _isAutoSliding = false; // Movimento automatico apenas no modo Deslizante
 
   final TextEditingController _notesController = TextEditingController();
@@ -99,12 +99,12 @@ class _CompareScreenState extends State<CompareScreen>
     }
   }
 
-  void _alternarModoVisualizacao(bool ladoALado) {
-    if (ladoALado) {
+  void _alternarModoVisualizacao(bool empilhadoComPinca) {
+    if (empilhadoComPinca) {
       _pausarAutoSlide();
     }
     setState(() {
-      _isSideBySide = ladoALado;
+      _isSideBySide = empilhadoComPinca;
     });
   }
 
@@ -893,6 +893,8 @@ class _CompareScreenState extends State<CompareScreen>
     required String erroTexto,
   }) {
     return Container(
+      height: 290,
+      width: double.infinity,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(14),
         color: Colors.black,
@@ -915,7 +917,7 @@ class _CompareScreenState extends State<CompareScreen>
               child: (file != null && file.existsSync())
                   ? Image.file(
                 file,
-                fit: BoxFit.cover,
+                fit: BoxFit.contain,
                 alignment: Alignment.center,
               )
                   : Center(
@@ -938,7 +940,7 @@ class _CompareScreenState extends State<CompareScreen>
               child: IgnorePointer(
                 child: Container(
                   padding:
-                  const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   decoration: BoxDecoration(
                     color: badgeCor,
                     borderRadius: BorderRadius.circular(6),
@@ -947,7 +949,7 @@ class _CompareScreenState extends State<CompareScreen>
                     badgeTexto,
                     style: const TextStyle(
                       color: Colors.white,
-                      fontSize: 10.5,
+                      fontSize: 11,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
@@ -963,32 +965,18 @@ class _CompareScreenState extends State<CompareScreen>
   Widget _buildModoLadoALado(File? originalFile, File? processedFile) {
     return Column(
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: AspectRatio(
-                aspectRatio: 1 / 1,
-                child: _buildCardZoomPinca(
-                  file: originalFile,
-                  badgeTexto: 'Original',
-                  badgeCor: Colors.black.withOpacity(0.72),
-                  erroTexto: 'Erro ao carregar original',
-                ),
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: AspectRatio(
-                aspectRatio: 1 / 1,
-                child: _buildCardZoomPinca(
-                  file: processedFile,
-                  badgeTexto: 'Com IA',
-                  badgeCor: Colors.indigo.withOpacity(0.88),
-                  erroTexto: 'Erro ao carregar simulação',
-                ),
-              ),
-            ),
-          ],
+        _buildCardZoomPinca(
+          file: originalFile,
+          badgeTexto: 'Antes (Original)',
+          badgeCor: Colors.black.withOpacity(0.75),
+          erroTexto: 'Erro ao carregar original',
+        ),
+        const SizedBox(height: 12),
+        _buildCardZoomPinca(
+          file: processedFile,
+          badgeTexto: 'Depois (Com IA)',
+          badgeCor: Colors.indigo.withOpacity(0.88),
+          erroTexto: 'Erro ao carregar simulação',
         ),
         const SizedBox(height: 8),
         const Row(
@@ -996,12 +984,15 @@ class _CompareScreenState extends State<CompareScreen>
           children: [
             Icon(Icons.pinch_outlined, size: 15, color: Colors.black54),
             SizedBox(width: 6),
-            Text(
-              'Use o movimento de pinça para ampliar e inspecionar os detalhes',
-              style: TextStyle(
-                fontSize: 11.5,
-                color: Colors.black87,
-                fontWeight: FontWeight.w500,
+            Flexible(
+              child: Text(
+                'Fotos em cima e embaixo com pinça para ampliar; toque em "Deslizante" para voltar',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 11.5,
+                  color: Colors.black87,
+                  fontWeight: FontWeight.w500,
+                ),
               ),
             ),
           ],
@@ -1071,7 +1062,7 @@ class _CompareScreenState extends State<CompareScreen>
                   ),
                 const SizedBox(height: 12),
 
-                // Alternancia entre Deslizante e Lado a lado antes do PDF
+                // Alternancia entre Deslizante e Empilhado (Antes em cima / Depois embaixo)
                 Container(
                   padding: const EdgeInsets.all(4),
                   decoration: BoxDecoration(
@@ -1109,9 +1100,9 @@ class _CompareScreenState extends State<CompareScreen>
                           label: const Row(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              Icon(Icons.view_column_outlined, size: 17),
+                              Icon(Icons.view_agenda_outlined, size: 17),
                               SizedBox(width: 6),
-                              Text('Lado a lado'),
+                              Text('Cima / Baixo'),
                             ],
                           ),
                           selected: _isSideBySide,

@@ -33,7 +33,6 @@ class _AdjustSmileScreenState extends State<AdjustSmileScreen> {
 
   late String _selectedColor;
   bool _isInit = true;
-  final TransformationController _viewController = TransformationController();
 
   final Map<String, String> _colors = {
     'bl1': 'BL1 Ultra',
@@ -55,12 +54,6 @@ class _AdjustSmileScreenState extends State<AdjustSmileScreen> {
     if (_isInit) {
       _isInit = false;
     }
-  }
-
-  @override
-  void dispose() {
-    _viewController.dispose();
-    super.dispose();
   }
 
   String _obterApiKeyAtual() {
@@ -235,27 +228,19 @@ class _AdjustSmileScreenState extends State<AdjustSmileScreen> {
         borderRadius: BorderRadius.circular(10),
         border: Border.all(color: Colors.white24),
       ),
-      child: Row(
+      child: const Row(
         children: [
-          const Icon(Icons.open_with, color: Color(0xFF34D399), size: 18),
-          const SizedBox(width: 8),
-          const Expanded(
+          Icon(Icons.check_circle_outline, color: Color(0xFF34D399), size: 18),
+          SizedBox(width: 8),
+          Expanded(
             child: Text(
-              'Arraste ou use pinça na imagem para inspecionar o enquadramento antes de aplicar.',
+              'Enquadramento confirmado na captura. Escolha a tonalidade Bleach desejada para simular.',
               style: TextStyle(
                 color: Colors.white,
                 fontSize: 11.5,
                 fontWeight: FontWeight.w500,
               ),
             ),
-          ),
-          IconButton(
-            visualDensity: VisualDensity.compact,
-            padding: EdgeInsets.zero,
-            constraints: const BoxConstraints(),
-            tooltip: 'Resetar zoom',
-            onPressed: () => _viewController.value = Matrix4.identity(),
-            icon: const Icon(Icons.refresh, color: Colors.white70, size: 18),
           ),
         ],
       ),
@@ -409,16 +394,11 @@ class _AdjustSmileScreenState extends State<AdjustSmileScreen> {
                   padding: const EdgeInsets.symmetric(horizontal: 16.0),
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(16),
-                    child: InteractiveViewer(
-                      transformationController: _viewController,
-                      minScale: 1.0,
-                      maxScale: 4.0,
-                      child: Image.file(
-                        widget.image,
-                        fit: BoxFit.contain,
-                        width: double.infinity,
-                        height: double.infinity,
-                      ),
+                    child: Image.file(
+                      widget.image,
+                      fit: BoxFit.contain,
+                      width: double.infinity,
+                      height: double.infinity,
                     ),
                   ),
                 ),

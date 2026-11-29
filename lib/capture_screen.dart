@@ -157,6 +157,7 @@ class _CaptureScreenState extends State<CaptureScreen> {
         }
 
         Future<void> _pickFromGallery() async {
+                if (_isCapturing) return;
                 final picker = ImagePicker();
                 final pickedFile = await picker.pickImage(source: ImageSource.gallery);
 
@@ -211,25 +212,6 @@ class _CaptureScreenState extends State<CaptureScreen> {
             File imagemOriginal,
             ) async {
                 try {
-                        final inputImage = InputImage.fromFile(imagemOriginal);
-                        final List<Face> faces = await _faceDetector.processImage(inputImage);
-
-                        if (faces.isEmpty) {
-                                return _ProcessResult(
-                                        file: imagemOriginal,
-                                        erro:
-                                        "Rosto não detectado. Mantenha 40 a 60 cm de distância enquadrando o rosto inteiro.",
-                                );
-                        }
-
-                        if (faces.length > 1) {
-                                return _ProcessResult(
-                                        file: imagemOriginal,
-                                        erro:
-                                        "Mais de um rosto detectado. Fotografe apenas o paciente sozinho no enquadramento.",
-                                );
-                        }
-
                         final bytes = await imagemOriginal.readAsBytes();
                         final img.Image? imagemDecodificada = img.decodeImage(bytes);
                         if (imagemDecodificada == null) {
@@ -255,7 +237,7 @@ class _CaptureScreenState extends State<CaptureScreen> {
 
                         return _ProcessResult(file: arquivoFinal);
                 } catch (e) {
-                        debugPrint("Erro no processamento do ML Kit: $e");
+                        debugPrint("Erro no processamento da imagem: $e");
                         return _ProcessResult(
                                 file: imagemOriginal,
                                 erro: "Erro ao processar o enquadramento da foto.",
@@ -267,7 +249,7 @@ class _CaptureScreenState extends State<CaptureScreen> {
                 final userEmail = _obterEmailUsuarioAtual();
 
                 if (!mounted) return;
-                Navigator.pushNamed(
+                await Navigator.pushNamed(
                         context,
                         '/analysis',
                         arguments: {
@@ -553,8 +535,9 @@ class _TelaAjusteMolduraCapturaState extends State<_TelaAjusteMolduraCaptura> {
                                 actions: [
                                         IconButton(
                                                 tooltip: 'Resetar enquadramento',
-                                                onPressed: () =>
-                                                _transformationController.value = Matrix4.identity(),
+                                                onPressed: _salvando
+                                                    ? null
+                                                    : () => _transformationController.value = Matrix4.identity(),
                                                 icon: const Icon(Icons.refresh),
                                         ),
                                 ],
