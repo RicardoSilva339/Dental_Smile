@@ -177,7 +177,7 @@ def init_db():
 
 init_db()
 
-print("Servidor iniciado com Flux 2 Pro 2MP (Seed 9283 | Diastema + Alongamento + <=77 tokens) + Mercado Pago")
+print("Servidor iniciado com Flux 2 Pro 2MP (Seed 9283 | Centrais Juntos + Alongamento + BL2 Limpo <=77 tokens) + Mercado Pago")
 
 def enviar_email_codigo(destinatario, nome, codigo, assunto="Codigo de Verificacao - Dental Smile"):
     if not RESEND_API_KEY:
@@ -300,22 +300,21 @@ def obter_dados_pagador(email, cpf_pagador, incluir_nome=True, email_override=No
     return payer
 
 def montar_prompt_por_cor(selected_color):
-    # Mantido rigorosamente abaixo de 77 tokens para leitura integral pela IA
+    # Mantido rigorosamente abaixo de 77 tokens e sem abrir espaco entre os incisivos centrais
     descricao_cor = {
-        'bl1': "ultra-bright porcelain white shade BL1 (0M1) across all visible front and back teeth",
-        'bl2': "uniform bright white shade BL2 (0M2) across all visible front and back teeth, no yellow tint",
-        'bl3': "natural luminous white shade BL3 (1M2) across all visible front and back teeth",
-        'bl4': "natural ivory white shade BL4 (3M2) across all visible front and back teeth"
+        'bl1': "ultra-bright porcelain white shade BL1 (0M1) on all visible teeth",
+        'bl2': "bright crisp clean white shade BL2 (0M2) on all upper and lower teeth, zero yellow",
+        'bl3': "natural bright white shade BL3 (1M2) on all visible teeth",
+        'bl4': "natural ivory white shade BL4 (3M2) on all visible teeth"
     }.get(
         selected_color,
-        "uniform bright white shade BL2 (0M2) across all visible front and back teeth, no yellow tint"
+        "bright crisp clean white shade BL2 (0M2) on all upper and lower teeth, zero yellow"
     )
 
     return (
-        "Keep exact original face, glasses, lips, and skin unchanged. "
-        "Close central upper diastema gap and slightly lengthen upper front teeth to fill the smile naturally. "
-        f"Apply realistic porcelain veneers in {descricao_cor}, "
-        "with natural enamel translucency and realistic wet gloss."
+        "Keep exact face, glasses, lips, and skin unchanged. "
+        "Upper central front teeth touching side by side with zero gap between them, slightly longer upper front teeth. "
+        f"Porcelain veneers in {descricao_cor}, natural enamel shine."
     )
 
 @app.route('/register', methods=['POST'])
