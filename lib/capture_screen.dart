@@ -123,6 +123,7 @@ class _CaptureScreenState extends State<CaptureScreen> {
                 }
 
                 setState(() => _isCapturing = true);
+                bool navegouParaAnalise = false;
 
                 try {
                         final XFile picture = await _controller!.takePicture();
@@ -148,11 +149,16 @@ class _CaptureScreenState extends State<CaptureScreen> {
                         }
 
                         if (!mounted) return;
+                        navegouParaAnalise = true;
                         await _avancarParaAnalise(resultado.file);
                 } catch (e) {
                         debugPrint("Erro ao capturar imagem: $e");
                 } finally {
-                        if (mounted) setState(() => _isCapturing = false);
+                        if (mounted && !navegouParaAnalise) {
+                                setState(() => _isCapturing = false);
+                        } else if (mounted && navegouParaAnalise) {
+                                _isCapturing = false;
+                        }
                 }
         }
 
@@ -163,6 +169,7 @@ class _CaptureScreenState extends State<CaptureScreen> {
 
                 if (pickedFile != null) {
                         setState(() => _isCapturing = true);
+                        bool navegouParaAnalise = false;
                         try {
                                 File originalFile = File(pickedFile.path);
 
@@ -186,9 +193,14 @@ class _CaptureScreenState extends State<CaptureScreen> {
                                 }
 
                                 if (!mounted) return;
+                                navegouParaAnalise = true;
                                 await _avancarParaAnalise(resultado.file);
                         } finally {
-                                if (mounted) setState(() => _isCapturing = false);
+                                if (mounted && !navegouParaAnalise) {
+                                        setState(() => _isCapturing = false);
+                                } else if (mounted && navegouParaAnalise) {
+                                        _isCapturing = false;
+                                }
                         }
                 }
         }

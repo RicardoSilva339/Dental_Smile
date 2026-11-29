@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:io';
-import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:path_provider/path_provider.dart';
@@ -22,7 +21,7 @@ class _CompareScreenState extends State<CompareScreen>
   double _sliderValue = 0.5; // 0.0 = Original, 1.0 = Com IA
   bool _isSideBySide = false; // false = Deslizante | true = Superior/Inferior (com pinca)
   bool _isAutoSliding = false; // Movimento automatico apenas no modo Deslizante
-  bool _isPinchingCard = false; // Trava o scroll da tela durante gesto de pinca
+  int _activePointers = 0; // Conta dedos ativos para travar scroll durante pinca
 
   final TransformationController _beforeZoomController =
   TransformationController();
@@ -112,9 +111,7 @@ class _CompareScreenState extends State<CompareScreen>
     } else {
       _beforeZoomController.value = Matrix4.identity();
       _afterZoomController.value = Matrix4.identity();
-      if (_isPinchingCard) {
-        setState(() => _isPinchingCard = false);
-      }
+      _activePointers = 0;
     }
     setState(() {
       _isSideBySide = empilhadoComPinca;
@@ -908,43 +905,6 @@ class _CompareScreenState extends State<CompareScreen>
     required Color badgeCor,
     required String erroTexto,
   }) {
-    Offset startFocalPoint = Offset.zero;
-    Matrix4 startMatrix = Matrix4.identity();
-
-    void handleScaleStart(ScaleStartDetails details) {
-      startFocalPoint = details.focalPoint;
-      startMatrix = controller.value.clone();
-      if (!_isPinchingCard && mounted) {
-        setState(() => _isPinchingCard = true);
-      }
-    }
-
-    void handleScaleUpdate(ScaleUpdateDetails details) {
-      final double currentScale = startMatrix.getMaxScaleOnAxis();
-      final double nextScale =
-      (currentScale * details.scale).clamp(1.0, 4.5);
-
-      final Offset focalDelta = details.focalPoint - startFocalPoint;
-      final Matrix4 nextMatrix = Matrix4.identity()
-        ..translate(
-          startMatrix.getTranslation().x + focalDelta.dx,
-          startMatrix.getTranslation().y + focalDelta.dy,
-        )
-        ..scale(nextScale);
-
-      if (nextScale <= 1.01) {
-        controller.value = Matrix4.identity();
-      } else {
-        controller.value = nextMatrix;
-      }
-    }
-
-    void handleScaleEnd(ScaleEndDetails details) {
-      if (_isPinchingCard && mounted) {
-        setState(() => _isPinchingCard = false);
-      }
-    }
-
     return Container(
       height: 300,
       width: double.infinity,
@@ -964,37 +924,22 @@ class _CompareScreenState extends State<CompareScreen>
         child: Stack(
           fit: StackFit.expand,
           children: [
-            RawGestureDetector(
-              behavior: HitTestBehavior.opaque,
-              gestures: {
-                ScaleGestureRecognizer:
-                GestureRecognizerFactoryWithHandlers<ScaleGestureRecognizer>(
-                      () => ScaleGestureRecognizer(),
-                      (ScaleGestureRecognizer instance) {
-                    instance
-                      ..onStart = handleScaleStart
-                      ..onUpdate = handleScaleUpdate
-                      ..onEnd = handleScaleEnd;
-                  },
-                ),
-              },
-              child: AnimatedBuilder(
-                animation: controller,
-                builder: (context, child) {
-                  return Transform(
-                    transform: controller.value,
+            ClipRect(
+              child: InteractiveViewer(
+                transformationController: controller,
+                panEnabled: true,
+                scaleEnabled: true,
+                minScale: 1.0,
+                maxScale: 4.5,
+                boundaryMargin: EdgeInsets.zero,
+                child: Center(
+                  child: (file != null && file.existsSync())
+                      ? Image.file(
+                    file,
+                    fit: BoxFit.contain,
                     alignment: Alignment.center,
-                    child: child,
-                  );
-                },
-                child: (file != null && file.existsSync())
-                    ? Image.file(
-                  file,
-                  fit: BoxFit.contain,
-                  alignment: Alignment.center,
-                )
-                    : Center(
-                  child: Padding(
+                  )
+                      : Padding(
                     padding: const EdgeInsets.all(8.0),
                     child: Text(
                       erroTexto,
@@ -1082,7 +1027,7 @@ class _CompareScreenState extends State<CompareScreen>
             SizedBox(width: 6),
             Flexible(
               child: Text(
-                'Faça o movimento de pinça em cima ou embaixo para ampliar; toque em "Deslizante" para voltar',
+                'Pinça com 2 dedos em cima ou embaixo para ampliar; use a setinha para voltar ao normal',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 11.5,
@@ -1137,211 +1082,237 @@ class _CompareScreenState extends State<CompareScreen>
           ],
         ),
         body: Background(
-          child: SingleChildScrollView(
-            physics: _isPinchingCard
-                ? const NeverScrollableScrollPhysics()
-                : const ClampingScrollPhysics(),
-            padding: const EdgeInsets.all(16.0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                if (_simulationId != null)
+          child: Listener(
+            onPointerDown: (_) {
+              _activePointers++;
+              if (_activePointers >= 2 && mounted) {
+                setState(() {});
+              }
+            },
+            onPointerUp: (_) {
+              _activePointers = (_activePointers - 1).clamp(0, 10);
+              if (_activePointers < 2 && mounted) {
+                setState(() {});
+              }
+            },
+            onPointerCancel: (_) {
+              _activePointers = (_activePointers - 1).clamp(0, 10);
+              if (_activePointers < 2 && mounted) {
+                setState(() {});
+              }
+            },
+            child: SingleChildScrollView(
+              physics: (_isSideBySide && _activePointers >= 2)
+                  ? const NeverScrollableScrollPhysics()
+                  : const ClampingScrollPhysics(),
+              padding: const EdgeInsets.all(16.0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  if (_simulationId != null)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: Colors.indigo.withOpacity(0.1),
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Text(
+                        'ID: $_simulationId',
+                        style: const TextStyle(
+                            fontWeight: FontWeight.bold, color: Colors.indigo),
+                      ),
+                    ),
+                  const SizedBox(height: 12),
+
+                  // Alternancia entre Deslizante e Empilhado (Antes em cima / Depois embaixo)
                   Container(
-                    padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                    padding: const EdgeInsets.all(4),
                     decoration: BoxDecoration(
-                      color: Colors.indigo.withOpacity(0.1),
-                      borderRadius: BorderRadius.circular(20),
+                      color: Colors.white.withOpacity(0.88),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: Colors.indigo.withOpacity(0.2)),
                     ),
-                    child: Text(
-                      'ID: $_simulationId',
-                      style: const TextStyle(
-                          fontWeight: FontWeight.bold, color: Colors.indigo),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: ChoiceChip(
+                            label: const Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(Icons.compare_arrows, size: 17),
+                                SizedBox(width: 6),
+                                Text('Deslizante'),
+                              ],
+                            ),
+                            selected: !_isSideBySide,
+                            selectedColor: const Color(0xFF5C6BC0),
+                            labelStyle: TextStyle(
+                              color:
+                              !_isSideBySide ? Colors.white : Colors.black87,
+                              fontWeight: FontWeight.w600,
+                            ),
+                            iconTheme: IconThemeData(
+                              color:
+                              !_isSideBySide ? Colors.white : Colors.black87,
+                            ),
+                            onSelected: (_) =>
+                                _alternarModoVisualizacao(false),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: ChoiceChip(
+                            label: const Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(Icons.view_agenda_outlined, size: 17),
+                                SizedBox(width: 6),
+                                Text('Cima / Baixo'),
+                              ],
+                            ),
+                            selected: _isSideBySide,
+                            selectedColor: const Color(0xFF5C6BC0),
+                            labelStyle: TextStyle(
+                              color:
+                              _isSideBySide ? Colors.white : Colors.black87,
+                              fontWeight: FontWeight.w600,
+                            ),
+                            iconTheme: IconThemeData(
+                              color:
+                              _isSideBySide ? Colors.white : Colors.black87,
+                            ),
+                            onSelected: (_) =>
+                                _alternarModoVisualizacao(true),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                const SizedBox(height: 12),
 
-                // Alternancia entre Deslizante e Empilhado (Antes em cima / Depois embaixo)
-                Container(
-                  padding: const EdgeInsets.all(4),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.88),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: Colors.indigo.withOpacity(0.2)),
-                  ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: ChoiceChip(
-                          label: const Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(Icons.compare_arrows, size: 17),
-                              SizedBox(width: 6),
-                              Text('Deslizante'),
-                            ],
-                          ),
-                          selected: !_isSideBySide,
-                          selectedColor: const Color(0xFF5C6BC0),
-                          labelStyle: TextStyle(
-                            color: !_isSideBySide ? Colors.white : Colors.black87,
-                            fontWeight: FontWeight.w600,
-                          ),
-                          iconTheme: IconThemeData(
-                            color: !_isSideBySide ? Colors.white : Colors.black87,
-                          ),
-                          onSelected: (_) => _alternarModoVisualizacao(false),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: ChoiceChip(
-                          label: const Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(Icons.view_agenda_outlined, size: 17),
-                              SizedBox(width: 6),
-                              Text('Cima / Baixo'),
-                            ],
-                          ),
-                          selected: _isSideBySide,
-                          selectedColor: const Color(0xFF5C6BC0),
-                          labelStyle: TextStyle(
-                            color: _isSideBySide ? Colors.white : Colors.black87,
-                            fontWeight: FontWeight.w600,
-                          ),
-                          iconTheme: IconThemeData(
-                            color: _isSideBySide ? Colors.white : Colors.black87,
-                          ),
-                          onSelected: (_) => _alternarModoVisualizacao(true),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-
-                // Controle automatico exclusivo do modo Deslizante
-                if (!_isSideBySide) ...[
-                  const SizedBox(height: 10),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      OutlinedButton.icon(
-                        style: OutlinedButton.styleFrom(
-                          backgroundColor: Colors.white.withOpacity(0.9),
-                          foregroundColor: _isAutoSliding
-                              ? Colors.indigo
-                              : Colors.black87,
-                          side: BorderSide(
-                            color: _isAutoSliding
+                  // Controle automatico exclusivo do modo Deslizante
+                  if (!_isSideBySide) ...[
+                    const SizedBox(height: 10),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                            backgroundColor: Colors.white.withOpacity(0.9),
+                            foregroundColor: _isAutoSliding
                                 ? Colors.indigo
-                                : Colors.grey.shade400,
+                                : Colors.black87,
+                            side: BorderSide(
+                              color: _isAutoSliding
+                                  ? Colors.indigo
+                                  : Colors.grey.shade400,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10),
+                            ),
                           ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(10),
+                          onPressed: _alternarAutoSlide,
+                          icon: Icon(
+                            _isAutoSliding
+                                ? Icons.pause_circle_outline
+                                : Icons.play_circle_outline,
+                            size: 18,
+                          ),
+                          label: Text(
+                            _isAutoSliding
+                                ? 'Pausar movimento automático'
+                                : 'Movimento automático',
+                            style: const TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         ),
-                        onPressed: _alternarAutoSlide,
-                        icon: Icon(
-                          _isAutoSliding
-                              ? Icons.pause_circle_outline
-                              : Icons.play_circle_outline,
-                          size: 18,
-                        ),
-                        label: Text(
-                          _isAutoSliding
-                              ? 'Pausar movimento automático'
-                              : 'Movimento automático',
-                          style: const TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w600,
+                      ],
+                    ),
+                  ],
+
+                  const SizedBox(height: 12),
+
+                  Center(
+                    child: _isSideBySide
+                        ? _buildModoLadoALado(originalFile, processedFile)
+                        : _buildModoDeslizante(originalFile, processedFile),
+                  ),
+
+                  const SizedBox(height: 16),
+
+                  TextField(
+                    controller: _notesController,
+                    maxLines: 3,
+                    decoration: InputDecoration(
+                      labelText: 'Observações do Dentista',
+                      hintText: 'Insira as notas clínicas ou recomendações...',
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      filled: true,
+                      fillColor: Colors.white.withOpacity(0.9),
+                    ),
+                  ),
+
+                  const SizedBox(height: 20),
+
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(vertical: 14),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
                           ),
+                          onPressed: () async {
+                            _pausarAutoSlide();
+                            _removerAvisoHistorico();
+                            await _garantirSalvoAntesDeSair();
+                            if (!mounted) return;
+                            if (_originalPath != null &&
+                                _originalPath!.isNotEmpty) {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (context) => AdjustSmileScreen(
+                                    image: File(_originalPath!),
+                                    userEmail: _userEmail,
+                                    initialColor: _selectedColor?.toLowerCase(),
+                                  ),
+                                ),
+                              );
+                            } else {
+                              Navigator.pop(context);
+                            }
+                          },
+                          icon: const Icon(Icons.tune),
+                          label: const Text('Ajustar'),
+                        ),
+                      ),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: ElevatedButton.icon(
+                          style: ElevatedButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(vertical: 14),
+                            backgroundColor: const Color(0xFF5C6BC0),
+                            foregroundColor: Colors.white,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                          onPressed: _abrirPreviewPdf,
+                          icon: const Icon(Icons.picture_as_pdf),
+                          label: const Text('Gerar PDF'),
                         ),
                       ),
                     ],
                   ),
                 ],
-
-                const SizedBox(height: 12),
-
-                Center(
-                  child: _isSideBySide
-                      ? _buildModoLadoALado(originalFile, processedFile)
-                      : _buildModoDeslizante(originalFile, processedFile),
-                ),
-
-                const SizedBox(height: 16),
-
-                TextField(
-                  controller: _notesController,
-                  maxLines: 3,
-                  decoration: InputDecoration(
-                    labelText: 'Observações do Dentista',
-                    hintText: 'Insira as notas clínicas ou recomendações...',
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    filled: true,
-                    fillColor: Colors.white.withOpacity(0.9),
-                  ),
-                ),
-
-                const SizedBox(height: 20),
-
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        style: OutlinedButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                        ),
-                        onPressed: () async {
-                          _pausarAutoSlide();
-                          _removerAvisoHistorico();
-                          await _garantirSalvoAntesDeSair();
-                          if (!mounted) return;
-                          if (_originalPath != null &&
-                              _originalPath!.isNotEmpty) {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (context) => AdjustSmileScreen(
-                                  image: File(_originalPath!),
-                                  userEmail: _userEmail,
-                                  initialColor: _selectedColor?.toLowerCase(),
-                                ),
-                              ),
-                            );
-                          } else {
-                            Navigator.pop(context);
-                          }
-                        },
-                        icon: const Icon(Icons.tune),
-                        label: const Text('Ajustar'),
-                      ),
-                    ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: ElevatedButton.icon(
-                        style: ElevatedButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                          backgroundColor: const Color(0xFF5C6BC0),
-                          foregroundColor: Colors.white,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                        ),
-                        onPressed: _abrirPreviewPdf,
-                        icon: const Icon(Icons.picture_as_pdf),
-                        label: const Text('Gerar PDF'),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
+              ),
             ),
           ),
         ),

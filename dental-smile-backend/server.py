@@ -177,7 +177,7 @@ def init_db():
 
 init_db()
 
-print("Servidor iniciado com Flux 2 Pro 2MP (Seed 9283 | Centrais Juntos + Alongamento + BL2 Limpo <=77 tokens) + Mercado Pago")
+print("Servidor iniciado com Flux 2 Pro 2MP (Seed 9283 | Centrais Juntos + Alongamento Reforcado + BL2 Limpo <=77 tokens) + Mercado Pago")
 
 def enviar_email_codigo(destinatario, nome, codigo, assunto="Codigo de Verificacao - Dental Smile"):
     if not RESEND_API_KEY:
@@ -300,7 +300,7 @@ def obter_dados_pagador(email, cpf_pagador, incluir_nome=True, email_override=No
     return payer
 
 def montar_prompt_por_cor(selected_color):
-    # Mantido rigorosamente abaixo de 77 tokens e sem abrir espaco entre os incisivos centrais
+    # Mantido rigorosamente abaixo de 77 tokens, com centrais juntos e alongamento superior perceptivel
     descricao_cor = {
         'bl1': "ultra-bright porcelain white shade BL1 (0M1) on all visible teeth",
         'bl2': "bright crisp clean white shade BL2 (0M2) on all upper and lower teeth, zero yellow",
@@ -313,7 +313,7 @@ def montar_prompt_por_cor(selected_color):
 
     return (
         "Keep exact face, glasses, lips, and skin unchanged. "
-        "Upper central front teeth touching side by side with zero gap between them, slightly longer upper front teeth. "
+        "Upper central teeth touching side by side with no gap, longer upper front teeth extending slightly downward. "
         f"Porcelain veneers in {descricao_cor}, natural enamel shine."
     )
 
