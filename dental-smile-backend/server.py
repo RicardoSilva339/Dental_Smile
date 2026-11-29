@@ -177,7 +177,7 @@ def init_db():
 
 init_db()
 
-print("Servidor iniciado com Flux 2 Pro 2MP (Seed 9283 | Sem barba, diastema fechado e aumento de dentes) + Mercado Pago")
+print("Servidor iniciado com Flux 2 Pro 2MP (Seed 9283 | Centrais Juntos + Alongamento Reforcado + BL2 Limpo <=77 tokens) + Mercado Pago")
 
 def enviar_email_codigo(destinatario, nome, codigo, assunto="Codigo de Verificacao - Dental Smile"):
     if not RESEND_API_KEY:
@@ -300,22 +300,21 @@ def obter_dados_pagador(email, cpf_pagador, incluir_nome=True, email_override=No
     return payer
 
 def montar_prompt_por_cor(selected_color):
-    # Mantido abaixo de 77 tokens: sem barba, diastema fechado e aumento perceptivel nos dentes
+    # Mantido rigorosamente abaixo de 77 tokens, com centrais juntos e alongamento superior perceptivel
     descricao_cor = {
-        'bl1': "bright porcelain white shade BL1 (0M1) on upper and lower teeth",
-        'bl2': "bright crisp clean white shade BL2 (0M2) on upper and lower teeth",
-        'bl3': "natural bright white shade BL3 (1M2) on upper and lower teeth",
-        'bl4': "natural ivory white shade BL4 (3M2) on upper and lower teeth"
+        'bl1': "ultra-bright porcelain white shade BL1 (0M1) on all visible teeth",
+        'bl2': "bright crisp clean white shade BL2 (0M2) on all upper and lower teeth, zero yellow",
+        'bl3': "natural bright white shade BL3 (1M2) on all visible teeth",
+        'bl4': "natural ivory white shade BL4 (3M2) on all visible teeth"
     }.get(
         selected_color,
-        "bright crisp clean white shade BL2 (0M2) on upper and lower teeth"
+        "bright crisp clean white shade BL2 (0M2) on all upper and lower teeth, zero yellow"
     )
 
     return (
-        "Keep glasses, eyes, smile expression, and background. "
-        "Clean-shaven smooth skin with no beard or stubble. "
-        "Closed gap between upper central incisors, slightly longer harmonious teeth, "
-        f"{descricao_cor}, natural enamel sheen."
+        "Keep exact face, glasses, lips, and skin unchanged. "
+        "Upper central teeth touching side by side with no gap, longer upper front teeth extending slightly downward. "
+        f"Porcelain veneers in {descricao_cor}, natural enamel shine."
     )
 
 @app.route('/register', methods=['POST'])
