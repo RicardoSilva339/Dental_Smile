@@ -177,7 +177,7 @@ def init_db():
 
 init_db()
 
-print("Servidor iniciado com Flux 2 Pro 2MP (Seed 9283 | Tonalidade BL2 calibrada + Estrutura BL1-BL4) + Mercado Pago")
+print("Servidor iniciado com Flux 2 Pro 2MP (Seed 9283 | Base 15:26 + Brilho e tom BL2 calibrados) + Mercado Pago")
 
 def enviar_email_codigo(destinatario, nome, codigo, assunto="Codigo de Verificacao - Dental Smile"):
     if not RESEND_API_KEY:
@@ -300,9 +300,9 @@ def obter_dados_pagador(email, cpf_pagador, incluir_nome=True, email_override=No
     return payer
 
 def montar_prompt_por_cor(selected_color):
-    # Mesma estrutura de proporcao e fechamento central para BL1-BL4
+    # Estrutura exata das 15:26 (brilho natural de esmalte + proporcao uniforme BL1-BL4)
     proporcao_padrao = (
-        "Upper central incisors joined cleanly with zero gap, "
+        "Upper central teeth touching side by side with no gap, "
         "balanced natural tooth length matching BL1 proportions."
     )
 
@@ -314,13 +314,13 @@ def montar_prompt_por_cor(selected_color):
     }.get(selected_color, proporcao_padrao)
 
     descricao_cor = {
-        'bl1': "high-value ultra-bright porcelain white shade BL1 (0M1) on all visible teeth",
-        'bl2': "clean luminous white shade BL2 (0M2) on all visible teeth",
+        'bl1': "ultra-bright porcelain white shade BL1 (0M1) on all visible teeth",
+        'bl2': "soft bright white shade BL2 (0M2) on all visible teeth",
         'bl3': "natural bright white shade BL3 (1M2) on all visible teeth",
-        'bl4': "natural warm ivory white shade BL4 (3M2) on all visible teeth"
+        'bl4': "natural ivory white shade BL4 (3M2) on all visible teeth"
     }.get(
         selected_color,
-        "clean luminous white shade BL2 (0M2) on all visible teeth"
+        "soft bright white shade BL2 (0M2) on all visible teeth"
     )
 
     return (
