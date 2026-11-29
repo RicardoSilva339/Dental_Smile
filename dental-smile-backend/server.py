@@ -177,7 +177,7 @@ def init_db():
 
 init_db()
 
-print("Servidor iniciado com Flux 2 Pro 2MP (1424x1424 Base Limpa Sem Barba/Sardas) + Mercado Pago")
+print("Servidor iniciado com Flux 2 Pro 2MP (Seed 9283 | Diastema + Alongamento + <=77 tokens) + Mercado Pago")
 
 def enviar_email_codigo(destinatario, nome, codigo, assunto="Codigo de Verificacao - Dental Smile"):
     if not RESEND_API_KEY:
@@ -300,23 +300,22 @@ def obter_dados_pagador(email, cpf_pagador, incluir_nome=True, email_override=No
     return payer
 
 def montar_prompt_por_cor(selected_color):
+    # Mantido rigorosamente abaixo de 77 tokens para leitura integral pela IA
     descricao_cor = {
-        'bl1': "ultra-bright bleach shade BL1 (0M1) porcelain white teeth, crisp clean white enamel",
-        'bl2': "bright luminous bleach shade BL2 (0M2-1M1) clean bright white porcelain teeth, natural porcelain gloss",
-        'bl3': "soft natural white shade BL3 (1M2-2M1) realistic healthy teeth whitening, subtle natural warmth",
-        'bl4': "very natural ivory tooth shade BL4 (3M2-3R1.5) realistic conservative dental restoration, natural enamel tone"
+        'bl1': "ultra-bright porcelain white shade BL1 (0M1) across all visible front and back teeth",
+        'bl2': "uniform bright white shade BL2 (0M2) across all visible front and back teeth, no yellow tint",
+        'bl3': "natural luminous white shade BL3 (1M2) across all visible front and back teeth",
+        'bl4': "natural ivory white shade BL4 (3M2) across all visible front and back teeth"
     }.get(
         selected_color,
-        "bright luminous bleach shade BL2 (0M2-1M1) clean bright white porcelain teeth, natural porcelain gloss"
+        "uniform bright white shade BL2 (0M2) across all visible front and back teeth, no yellow tint"
     )
 
     return (
-        "Keep the exact original face, identity, cheeks, chin, nose, eyes, glasses, hair, "
-        "lip shape, lip color and background exactly as in the input image, with no added facial hair and no added spots. "
-        "Only update the patient's teeth with photorealistic porcelain dental veneers: "
-        f"{descricao_cor}, "
-        "natural enamel translucency at the incisal edge, subtle vertical micro-texture, "
-        "natural interdental embrasures, realistic wet saliva reflection matching the original mouth lighting."
+        "Keep exact original face, glasses, lips, and skin unchanged. "
+        "Close central upper diastema gap and slightly lengthen upper front teeth to fill the smile naturally. "
+        f"Apply realistic porcelain veneers in {descricao_cor}, "
+        "with natural enamel translucency and realistic wet gloss."
     )
 
 @app.route('/register', methods=['POST'])
@@ -1116,6 +1115,7 @@ def process_smile():
         print("[REPLICATE REST] Disparando Official Model Black Forest Labs Flux 2 Pro (2 MP)...")
 
         prompt_text = montar_prompt_por_cor(selected_color)
+        seed_usada = 9283
 
         payload = {
             "input": {
@@ -1123,7 +1123,7 @@ def process_smile():
                 "input_images": [input_image_url],
                 "aspect_ratio": "1:1",
                 "resolution": "2 MP",
-                "seed": 9283,
+                "seed": seed_usada,
                 "output_format": "png",
                 "safety_tolerance": 2
             }
@@ -1188,7 +1188,7 @@ def process_smile():
         x1, x2 = int(w_m * 0.30), int(w_m * 0.70)
 
         print("-" * 60)
-        print(f"[DIAG] Cor={selected_color.upper()} | PredID={pred_id} | Status={pred_status} | Metrics={pred_metrics}")
+        print(f"[DIAG] Cor={selected_color.upper()} | Seed={seed_usada} | PredID={pred_id} | Status={pred_status} | Metrics={pred_metrics}")
         print(f"[DIAG] Model={poll_data.get('model')} | Version={poll_data.get('version')}")
         print(f"[DIAG] InputEco={poll_data.get('input')}")
         if poll_data.get("logs"):
