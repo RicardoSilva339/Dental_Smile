@@ -177,7 +177,7 @@ def init_db():
 
 init_db()
 
-print("Servidor iniciado com Flux 2 Pro 2MP (Seed Fixa 682198 + Fechamento Central Reforcado BL1-BL4) + Mercado Pago")
+print("Servidor iniciado com Flux 2 Pro 2MP (Seed Fixa 682198 + Molde exato DS-276 para BL1-BL4) + Mercado Pago")
 
 def enviar_email_codigo(destinatario, nome, codigo, assunto="Codigo de Verificacao - Dental Smile"):
     if not RESEND_API_KEY:
@@ -300,31 +300,20 @@ def obter_dados_pagador(email, cpf_pagador, incluir_nome=True, email_override=No
     return payer
 
 def montar_prompt_por_cor(selected_color):
-    proporcao_padrao = (
-        "Upper two front central teeth completely joined together with zero midline gap, "
-        "natural tooth size and normal smile opening."
-    )
-
-    proporcao_por_cor = {
-        'bl1': proporcao_padrao,
-        'bl2': proporcao_padrao,
-        'bl3': proporcao_padrao,
-        'bl4': proporcao_padrao,
-    }.get(selected_color, proporcao_padrao)
-
+    # Molde identico ao DS-276 aprovado: muda apenas o tom Vita Bleachguide (BL1-BL4)
     descricao_cor = {
         'bl1': "ultra-bright porcelain white shade BL1 (0M1) on all visible teeth",
-        'bl2': "soft bright porcelain white shade BL2 (0M2) on all visible teeth",
+        'bl2': "bright porcelain white shade BL2 (0M2) on all visible teeth",
         'bl3': "natural bright porcelain white shade BL3 (1M2) on all visible teeth",
-        'bl4': "natural ivory porcelain white shade BL4 (3M2) on all visible teeth"
+        'bl4': "natural warm porcelain white shade BL4 (3M2) on all visible teeth"
     }.get(
         selected_color,
-        "soft bright porcelain white shade BL2 (0M2) on all visible teeth"
+        "bright porcelain white shade BL2 (0M2) on all visible teeth"
     )
 
     return (
         "Keep exact face, glasses, lips, and skin unchanged. "
-        f"{proporcao_por_cor} "
+        "Upper central teeth touching side by side with no gap, natural tooth size and normal smile opening. "
         f"Porcelain veneers in {descricao_cor}, natural enamel shine."
     )
 
