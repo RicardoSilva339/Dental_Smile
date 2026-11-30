@@ -177,7 +177,7 @@ def init_db():
 
 init_db()
 
-print("Servidor iniciado com Flux 2 Pro 2MP (Seed 9283 | Sem keyword beard + Brilho porcelana BL1-BL4) + Mercado Pago")
+print("Servidor iniciado com Flux 2 Pro 2MP (Seed Aleatoria rastreada no log + Proporcao contida BL1-BL4) + Mercado Pago")
 
 def enviar_email_codigo(destinatario, nome, codigo, assunto="Codigo de Verificacao - Dental Smile"):
     if not RESEND_API_KEY:
@@ -300,26 +300,33 @@ def obter_dados_pagador(email, cpf_pagador, incluir_nome=True, email_override=No
     return payer
 
 def montar_prompt_por_cor(selected_color):
+    # Proporcao contida nas duas arcadas + fechamento central + brilho de porcelana Vita Bleachguide
     proporcao_padrao = (
-            "Completely closed diastema with zero dark space between the two upper central incisors, "
-            "seamless tight contact side by side, and subtle 1mm incisal veneer lengthening into the open smile space."
-        )
+        "Two upper front central teeth fully touching side by side with midline gap closed, "
+        "keep natural tooth height and mouth opening without stretching upper or lower teeth."
+    )
+
+    proporcao_por_cor = {
+        'bl1': proporcao_padrao,
+        'bl2': proporcao_padrao,
+        'bl3': proporcao_padrao,
+        'bl4': proporcao_padrao,
+    }.get(selected_color, proporcao_padrao)
 
     descricao_cor = {
-        'bl1': "ultra-bright glossy porcelain white shade BL1 (0M1)",
-        'bl2': "soft bright glossy porcelain white shade BL2 (0M2)",
-        'bl3': "natural bright glossy porcelain white shade BL3 (1M2)",
-        'bl4': "natural warm ivory glossy porcelain shade BL4 (3M2)"
+        'bl1': "crisp ultra-bright porcelain white shade BL1 (0M1) with glossy specular enamel reflection on all visible teeth",
+        'bl2': "soft bright porcelain white shade BL2 (0M2) with glossy natural enamel reflection on all visible teeth",
+        'bl3': "natural bright white shade BL3 (1M2) with glossy natural enamel reflection on all visible teeth",
+        'bl4': "natural warm ivory white shade BL4 (3M2) with glossy natural enamel reflection on all visible teeth"
     }.get(
         selected_color,
-        "soft bright glossy porcelain white shade BL2 (0M2)"
+        "soft bright porcelain white shade BL2 (0M2) with glossy natural enamel reflection on all visible teeth"
     )
 
     return (
-        "Keep exact face, skin, glasses, and lips unchanged. "
-        f"{proporcao_padrao} "
-        f"Porcelain veneers in {descricao_cor} applied uniformly across all visible upper and lower teeth including lateral and back teeth, "
-        "full uniform color from the gumline to the biting edge with high-luster glossy porcelain enamel shine."
+        "Keep exact face, glasses, lips, beard, and skin unchanged. "
+        f"{proporcao_por_cor} "
+        f"Porcelain veneers in {descricao_cor}."
     )
 
 @app.route('/register', methods=['POST'])
@@ -1116,10 +1123,10 @@ def process_smile():
         file_data = file_resp.json()
         input_image_url = file_data.get("urls", {}).get("get") or file_data.get("url")
 
-        print("[REPLICATE REST] Disparando Official Model Black Forest Labs Flux 2 Pro (2 MP)...")
-
         prompt_text = montar_prompt_por_cor(selected_color)
-        seed_usada = 9283
+        seed_usada = random.randint(1000, 999999)
+
+        print(f"[REPLICATE REST] Disparando Flux 2 Pro (2 MP) | Cor: {selected_color.upper()} | Seed aleatoria: {seed_usada}...")
 
         payload = {
             "input": {
@@ -1179,10 +1186,11 @@ def process_smile():
         ai_crop_restaurado = ai_image_raw.resize((1424, 1424), Image.Resampling.LANCZOS)
         imagem_final_rgb = np.array(ai_crop_restaurado)
 
-        # --- LOG DIAGNOSTICO REPLICATE ---
+        # --- LOG DIAGNOSTICO REPLICATE (COM SEED PARA TRAVAR A MELHOR) ---
         pred_id = poll_data.get("id")
         pred_status = poll_data.get("status")
         pred_metrics = poll_data.get("metrics", {})
+        seed_eco = (poll_data.get("input") or {}).get("seed", seed_usada)
 
         hsv_orig = cv2.cvtColor(orig_proc_np, cv2.COLOR_RGB2HSV).astype(np.float32)
         hsv_final = cv2.cvtColor(imagem_final_rgb, cv2.COLOR_RGB2HSV).astype(np.float32)
@@ -1192,7 +1200,7 @@ def process_smile():
         x1, x2 = int(w_m * 0.30), int(w_m * 0.70)
 
         print("-" * 60)
-        print(f"[DIAG] Cor={selected_color.upper()} | Seed={seed_usada} | PredID={pred_id} | Status={pred_status} | Metrics={pred_metrics}")
+        print(f"[DIAG] Cor={selected_color.upper()} | SeedEnviada={seed_usada} | SeedEco={seed_eco} | PredID={pred_id} | Status={pred_status} | Metrics={pred_metrics}")
         print(f"[DIAG] Model={poll_data.get('model')} | Version={poll_data.get('version')}")
         print(f"[DIAG] InputEco={poll_data.get('input')}")
         if poll_data.get("logs"):
@@ -1213,7 +1221,7 @@ def process_smile():
         conn.close()
 
         print("=" * 60)
-        print(f"[PYTHON REST] Simulacao 1424x1424 concluida com sucesso (Flux 2 Pro 2MP - {selected_color.upper()})!")
+        print(f"[PYTHON REST] Simulacao 1424x1424 concluida com sucesso (Flux 2 Pro 2MP - {selected_color.upper()} | Seed {seed_usada})!")
         print("=" * 60)
 
         return jsonify({
