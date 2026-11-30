@@ -177,7 +177,7 @@ def init_db():
 
 init_db()
 
-print("Servidor iniciado com Flux 2 Pro 2MP (Seed Fixa 682198 + Prompt limpo BL1-BL4) + Mercado Pago")
+print("Servidor iniciado com Flux 2 Pro 2MP (Seed Fixa 682198 + Fechamento Central Reforcado BL1-BL4) + Mercado Pago")
 
 def enviar_email_codigo(destinatario, nome, codigo, assunto="Codigo de Verificacao - Dental Smile"):
     if not RESEND_API_KEY:
@@ -301,7 +301,7 @@ def obter_dados_pagador(email, cpf_pagador, incluir_nome=True, email_override=No
 
 def montar_prompt_por_cor(selected_color):
     proporcao_padrao = (
-        "Upper central teeth touching side by side with no gap, "
+        "Upper two front central teeth completely joined together with zero midline gap, "
         "natural tooth size and normal smile opening."
     )
 
@@ -314,12 +314,12 @@ def montar_prompt_por_cor(selected_color):
 
     descricao_cor = {
         'bl1': "ultra-bright porcelain white shade BL1 (0M1) on all visible teeth",
-        'bl2': "soft bright white shade BL2 (0M2) on all visible teeth",
-        'bl3': "natural bright white shade BL3 (1M2) on all visible teeth",
-        'bl4': "natural ivory white shade BL4 (3M2) on all visible teeth"
+        'bl2': "soft bright porcelain white shade BL2 (0M2) on all visible teeth",
+        'bl3': "natural bright porcelain white shade BL3 (1M2) on all visible teeth",
+        'bl4': "natural ivory porcelain white shade BL4 (3M2) on all visible teeth"
     }.get(
         selected_color,
-        "soft bright white shade BL2 (0M2) on all visible teeth"
+        "soft bright porcelain white shade BL2 (0M2) on all visible teeth"
     )
 
     return (
