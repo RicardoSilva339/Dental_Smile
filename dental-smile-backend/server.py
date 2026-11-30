@@ -177,7 +177,7 @@ def init_db():
 
 init_db()
 
-print("Servidor iniciado com Flux 2 Pro 2MP (Seed Aleatoria rastreada no log + Prompt limpo DS-269) + Mercado Pago")
+print("Servidor iniciado com Flux 2 Pro 2MP (Seed Fixa 682198 + Prompt limpo BL1-BL4) + Mercado Pago")
 
 def enviar_email_codigo(destinatario, nome, codigo, assunto="Codigo de Verificacao - Dental Smile"):
     if not RESEND_API_KEY:
@@ -300,7 +300,6 @@ def obter_dados_pagador(email, cpf_pagador, incluir_nome=True, email_override=No
     return payer
 
 def montar_prompt_por_cor(selected_color):
-    # Prompt limpo estilo DS-269: sem gatilho de barba, sem esticar arcadas e com brilho natural de esmalte
     proporcao_padrao = (
         "Upper central teeth touching side by side with no gap, "
         "natural tooth size and normal smile opening."
@@ -1124,9 +1123,9 @@ def process_smile():
         input_image_url = file_data.get("urls", {}).get("get") or file_data.get("url")
 
         prompt_text = montar_prompt_por_cor(selected_color)
-        seed_usada = random.randint(1000, 999999)
+        seed_usada = 682198
 
-        print(f"[REPLICATE REST] Disparando Flux 2 Pro (2 MP) | Cor: {selected_color.upper()} | Seed aleatoria: {seed_usada}...")
+        print(f"[REPLICATE REST] Disparando Flux 2 Pro (2 MP) | Cor: {selected_color.upper()} | Seed fixa: {seed_usada}...")
 
         payload = {
             "input": {
@@ -1186,7 +1185,7 @@ def process_smile():
         ai_crop_restaurado = ai_image_raw.resize((1424, 1424), Image.Resampling.LANCZOS)
         imagem_final_rgb = np.array(ai_crop_restaurado)
 
-        # --- LOG DIAGNOSTICO REPLICATE (COM SEED PARA TRAVAR A MELHOR) ---
+        # --- LOG DIAGNOSTICO REPLICATE ---
         pred_id = poll_data.get("id")
         pred_status = poll_data.get("status")
         pred_metrics = poll_data.get("metrics", {})
