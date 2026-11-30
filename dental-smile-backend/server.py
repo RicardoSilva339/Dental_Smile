@@ -177,7 +177,7 @@ def init_db():
 
 init_db()
 
-print("Servidor iniciado com Flux 2 Pro 2MP (Seed 9283 | Fechamento central reforçado + Proporcao BL1-BL4) + Mercado Pago")
+print("Servidor iniciado com Flux 2 Pro 2MP (Seed 9283 | Lentes sutis 1mm + Mascara facial OpenCV) + Mercado Pago")
 
 def enviar_email_codigo(destinatario, nome, codigo, assunto="Codigo de Verificacao - Dental Smile"):
     if not RESEND_API_KEY:
@@ -300,34 +300,31 @@ def obter_dados_pagador(email, cpf_pagador, incluir_nome=True, email_override=No
     return payer
 
 def montar_prompt_por_cor(selected_color):
-    # Fechamento central reforçado mantendo proporção alinhada entre BL1 e BL2
-    proporcao_padrao = (
-        "Two upper front central teeth fully touching side by side with midline gap closed, "
-        "balanced natural tooth length matching BL1 proportions."
+    anatomia_lentes = (
+        "Close the small central gap between the two upper front teeth. "
+        "Subtly lengthen the upper front teeth downward by only a very slight, natural 1mm veneer extension into the open smile space—half as long as an aggressive lengthening, keeping balanced, realistic human tooth proportions and never oversized."
     )
-
-    proporcao_por_cor = {
-        'bl1': proporcao_padrao,
-        'bl2': proporcao_padrao,
-        'bl3': proporcao_padrao,
-        'bl4': proporcao_padrao,
-    }.get(selected_color, proporcao_padrao)
 
     descricao_cor = {
-        'bl1': "ultra-bright porcelain white shade BL1 (0M1) on all visible teeth",
-        'bl2': "soft bright white shade BL2 (0M2) on all visible teeth",
-        'bl3': "natural bright white shade BL3 (1M2) on all visible teeth",
-        'bl4': "natural warm ivory white shade BL4 (3M2) on all visible teeth"
+        'bl1': "uniform ultra-bright porcelain white shade BL1 (0M1)",
+        'bl2': "uniform soft bright porcelain white shade BL2 (0M2)",
+        'bl3': "uniform natural bright porcelain white shade BL3 (1M2)",
+        'bl4': "uniform natural warm ivory porcelain shade BL4 (3M2)"
     }.get(
         selected_color,
-        "soft bright white shade BL2 (0M2) on all visible teeth"
+        "uniform soft bright porcelain white shade BL2 (0M2)"
     )
 
-    return (
-        "Keep exact face, glasses, lips, and skin unchanged. "
-        f"{proporcao_por_cor} "
-        f"Porcelain veneers in {descricao_cor}, natural enamel shine."
+    acabamento_uniforme = (
+        f"Apply {descricao_cor} porcelain veneers evenly across ALL visible upper and lower teeth—including lateral teeth, premolars, and lower side teeth—from the gumline (cervical margin) to the biting edge, "
+        "with zero yellow tint near the gums, smooth glossy porcelain enamel shine, and natural slightly translucent incisal tips."
     )
+
+    preservacao_foto = (
+        "Keep the exact original photo exposure, lighting, shadows, skin tone, facial hair texture, glasses, outer lips, and background completely identical to the input image—do NOT brighten or sharpen the face or skin."
+    )
+
+    return f"{preservacao_foto} {anatomia_lentes} {acabamento_uniforme}"
 
 @app.route('/register', methods=['POST'])
 def register():
@@ -1184,7 +1181,21 @@ def process_smile():
 
         ai_image_raw = Image.open(io.BytesIO(img_download.content)).convert("RGB")
         ai_crop_restaurado = ai_image_raw.resize((1424, 1424), Image.Resampling.LANCZOS)
-        imagem_final_rgb = np.array(ai_crop_restaurado)
+        ai_rgb = np.array(ai_crop_restaurado)
+
+        # Mascara eliptica suave focada na regiao da boca/sorriso para preservar 100% da pele, barba e luz originais
+        h_img, w_img, _ = orig_proc_np.shape
+        mask = np.zeros((h_img, w_img), dtype=np.float32)
+        center = (int(w_img * 0.50), int(h_img * 0.53))
+        axes = (int(w_img * 0.22), int(h_img * 0.12))
+        cv2.ellipse(mask, center, axes, 0, 0, 360, 1.0, -1)
+        mask = cv2.GaussianBlur(mask, (101, 101), 0)
+        mask_3c = np.repeat(mask[:, :, np.newaxis], 3, axis=2)
+
+        imagem_final_rgb = (
+            ai_rgb.astype(np.float32) * mask_3c
+            + orig_proc_np.astype(np.float32) * (1.0 - mask_3c)
+        ).astype(np.uint8)
 
         # --- LOG DIAGNOSTICO REPLICATE ---
         pred_id = poll_data.get("id")
