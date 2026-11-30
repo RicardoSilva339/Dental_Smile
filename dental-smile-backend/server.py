@@ -177,7 +177,7 @@ def init_db():
 
 init_db()
 
-print("Servidor iniciado com Flux 2 Pro 2MP (Seed Aleatoria rastreada no log + Proporcao contida BL1-BL4) + Mercado Pago")
+print("Servidor iniciado com Flux 2 Pro 2MP (Seed Aleatoria rastreada no log + Prompt limpo DS-269) + Mercado Pago")
 
 def enviar_email_codigo(destinatario, nome, codigo, assunto="Codigo de Verificacao - Dental Smile"):
     if not RESEND_API_KEY:
@@ -300,10 +300,10 @@ def obter_dados_pagador(email, cpf_pagador, incluir_nome=True, email_override=No
     return payer
 
 def montar_prompt_por_cor(selected_color):
-    # Proporcao contida nas duas arcadas + fechamento central + brilho de porcelana Vita Bleachguide
+    # Prompt limpo estilo DS-269: sem gatilho de barba, sem esticar arcadas e com brilho natural de esmalte
     proporcao_padrao = (
-        "Two upper front central teeth fully touching side by side with midline gap closed, "
-        "keep natural tooth height and mouth opening without stretching upper or lower teeth."
+        "Upper central teeth touching side by side with no gap, "
+        "natural tooth size and normal smile opening."
     )
 
     proporcao_por_cor = {
@@ -314,19 +314,19 @@ def montar_prompt_por_cor(selected_color):
     }.get(selected_color, proporcao_padrao)
 
     descricao_cor = {
-        'bl1': "crisp ultra-bright porcelain white shade BL1 (0M1) with glossy specular enamel reflection on all visible teeth",
-        'bl2': "soft bright porcelain white shade BL2 (0M2) with glossy natural enamel reflection on all visible teeth",
-        'bl3': "natural bright white shade BL3 (1M2) with glossy natural enamel reflection on all visible teeth",
-        'bl4': "natural warm ivory white shade BL4 (3M2) with glossy natural enamel reflection on all visible teeth"
+        'bl1': "ultra-bright porcelain white shade BL1 (0M1) on all visible teeth",
+        'bl2': "soft bright white shade BL2 (0M2) on all visible teeth",
+        'bl3': "natural bright white shade BL3 (1M2) on all visible teeth",
+        'bl4': "natural ivory white shade BL4 (3M2) on all visible teeth"
     }.get(
         selected_color,
-        "soft bright porcelain white shade BL2 (0M2) with glossy natural enamel reflection on all visible teeth"
+        "soft bright white shade BL2 (0M2) on all visible teeth"
     )
 
     return (
-        "Keep exact face, glasses, lips, beard, and skin unchanged. "
+        "Keep exact face, glasses, lips, and skin unchanged. "
         f"{proporcao_por_cor} "
-        f"Porcelain veneers in {descricao_cor}."
+        f"Porcelain veneers in {descricao_cor}, natural enamel shine."
     )
 
 @app.route('/register', methods=['POST'])
@@ -1100,7 +1100,7 @@ def process_smile():
         print("=" * 60)
 
         buffered_orig = io.BytesIO()
-        img_proc.save(buffered_orig, format="JPEG", quality=94)
+        img_proc.save(buffered_orig, format="JPEG", quality=88)
         b64_clean = base64.b64encode(buffered_orig.getvalue()).decode('utf-8')
         original_processed_b64 = b64_clean
 
@@ -1210,7 +1210,7 @@ def process_smile():
         print("-" * 60)
 
         final_bgr = cv2.cvtColor(imagem_final_rgb, cv2.COLOR_RGB2BGR)
-        _, buffer = cv2.imencode('.jpg', final_bgr, [cv2.IMWRITE_JPEG_QUALITY, 95])
+        _, buffer = cv2.imencode('.jpg', final_bgr, [cv2.IMWRITE_JPEG_QUALITY, 88])
         processed_b64 = base64.b64encode(buffer).decode('utf-8')
 
         cur.execute("UPDATE usuarios SET creditos = creditos - 1 WHERE api_key = %s OR email = %s RETURNING creditos;", (api_key, api_key))
