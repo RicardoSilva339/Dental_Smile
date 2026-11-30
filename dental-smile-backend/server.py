@@ -177,7 +177,7 @@ def init_db():
 
 init_db()
 
-print("Servidor iniciado com Flux 2 Pro 2MP (Seed 9283 | Lentes 1mm + Porcelana uniforme BL1-BL4) + Mercado Pago")
+print("Servidor iniciado com Flux 2 Pro 2MP (Seed 9283 | Sem keyword beard + Brilho porcelana BL1-BL4) + Mercado Pago")
 
 def enviar_email_codigo(destinatario, nome, codigo, assunto="Codigo de Verificacao - Dental Smile"):
     if not RESEND_API_KEY:
@@ -301,25 +301,25 @@ def obter_dados_pagador(email, cpf_pagador, incluir_nome=True, email_override=No
 
 def montar_prompt_por_cor(selected_color):
     proporcao_padrao = (
-        "Two upper front central teeth fully touching side by side with midline gap closed, "
-        "subtle 1mm incisal veneer lengthening into the open smile space without making teeth overly long."
-    )
+            "Completely closed diastema with zero dark space between the two upper central incisors, "
+            "seamless tight contact side by side, and subtle 1mm incisal veneer lengthening into the open smile space."
+        )
 
     descricao_cor = {
-        'bl1': "uniform porcelain white shade BL1 (0M1)",
-        'bl2': "uniform soft bright porcelain white shade BL2 (0M2)",
-        'bl3': "uniform natural bright porcelain white shade BL3 (1M2)",
-        'bl4': "uniform natural warm ivory porcelain shade BL4 (3M2)"
+        'bl1': "ultra-bright glossy porcelain white shade BL1 (0M1)",
+        'bl2': "soft bright glossy porcelain white shade BL2 (0M2)",
+        'bl3': "natural bright glossy porcelain white shade BL3 (1M2)",
+        'bl4': "natural warm ivory glossy porcelain shade BL4 (3M2)"
     }.get(
         selected_color,
-        "uniform soft bright porcelain white shade BL2 (0M2)"
+        "soft bright glossy porcelain white shade BL2 (0M2)"
     )
 
     return (
-        "Keep exact face, glasses, lips, beard, and original ambient photo lighting unchanged—do not brighten the face or background. "
+        "Keep exact face, skin, glasses, and lips unchanged. "
         f"{proporcao_padrao} "
-        f"Porcelain veneers in {descricao_cor} applied evenly across ALL visible upper and lower teeth including side and lower teeth, "
-        "full uniform color from the gumline to the biting edge with no yellow edges near the gums and smooth glossy porcelain enamel shine."
+        f"Porcelain veneers in {descricao_cor} applied uniformly across all visible upper and lower teeth including lateral and back teeth, "
+        "full uniform color from the gumline to the biting edge with high-luster glossy porcelain enamel shine."
     )
 
 @app.route('/register', methods=['POST'])
