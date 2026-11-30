@@ -76,6 +76,47 @@ ESCALA_BL_REFERENCIA = {
     'bl4': {'indices': [17, 19], 'tons': [SHADE_MAP[17], SHADE_MAP[19]]},
 }
 
+# ==============================================================================
+# CONFIGURACAO 100% ISOLADA POR COR (BL1, BL2, BL3, BL4)
+# - Cada cor possui seu proprio prompt e sua propria seed.
+# - Alterar BL2, BL3 ou BL4 NUNCA interfere no BL1 (padrao DS-276 aprovado).
+# - Para testar seed aleatoria em uma cor especifica, defina "seed": None nela.
+# ==============================================================================
+CONFIG_POR_COR = {
+    'bl1': {
+        'seed': 682198,  # Seed aprovada no DS-276
+        'prompt': (
+            "Keep exact face, glasses, lips, and skin unchanged. "
+            "Upper central teeth touching side by side with no gap, natural tooth size and normal smile opening. "
+            "Porcelain veneers in ultra-bright porcelain white shade BL1 (0M1) on all visible teeth, natural enamel shine."
+        ),
+    },
+    'bl2': {
+        'seed': 682198,
+        'prompt': (
+            "Keep exact face, glasses, lips, and skin unchanged. "
+            "Upper central teeth touching side by side with no gap, natural tooth size and normal smile opening. "
+            "Porcelain veneers in bright porcelain white shade BL2 (0M2) on all visible teeth, natural enamel shine."
+        ),
+    },
+    'bl3': {
+        'seed': 682198,
+        'prompt': (
+            "Keep exact face, glasses, lips, and skin unchanged. "
+            "Upper central teeth touching side by side with no gap, natural tooth size and normal smile opening. "
+            "Porcelain veneers in natural bright porcelain white shade BL3 (1M2) on all visible teeth, natural enamel shine."
+        ),
+    },
+    'bl4': {
+        'seed': 682198,
+        'prompt': (
+            "Keep exact face, glasses, lips, and skin unchanged. "
+            "Upper central teeth touching side by side with no gap, natural tooth size and normal smile opening. "
+            "Porcelain veneers in natural ivory porcelain white shade BL4 (3M2) on all visible teeth, natural enamel shine."
+        ),
+    },
+}
+
 # Tabela oficial Mercado Pago (Taxa base vendedora: 4.98% | Acrescimos parcelado comprador 2x a 10x)
 TAXA_BASE_CARTAO = 0.0498
 TABELA_JUROS_PARCELAS_MP = {
@@ -177,7 +218,7 @@ def init_db():
 
 init_db()
 
-print("Servidor iniciado com Flux 2 Pro 2MP (Seed Fixa 682198 + Molde exato DS-276 para BL1-BL4) + Mercado Pago")
+print("Servidor iniciado com Flux 2 Pro 2MP (Configuracao isolada por cor BL1/BL2/BL3/BL4 + Seed individual) + Mercado Pago")
 
 def enviar_email_codigo(destinatario, nome, codigo, assunto="Codigo de Verificacao - Dental Smile"):
     if not RESEND_API_KEY:
@@ -299,23 +340,12 @@ def obter_dados_pagador(email, cpf_pagador, incluir_nome=True, email_override=No
 
     return payer
 
-def montar_prompt_por_cor(selected_color):
-    # Molde identico ao DS-276 aprovado: muda apenas o tom Vita Bleachguide (BL1-BL4)
-    descricao_cor = {
-        'bl1': "ultra-bright porcelain white shade BL1 (0M1) on all visible teeth",
-        'bl2': "bright porcelain white shade BL2 (0M2) on all visible teeth",
-        'bl3': "natural bright porcelain white shade BL3 (1M2) on all visible teeth",
-        'bl4': "natural warm porcelain white shade BL4 (3M2) on all visible teeth"
-    }.get(
-        selected_color,
-        "bright porcelain white shade BL2 (0M2) on all visible teeth"
-    )
-
-    return (
-        "Keep exact face, glasses, lips, and skin unchanged. "
-        "Upper central teeth touching side by side with no gap, natural tooth size and normal smile opening. "
-        f"Porcelain veneers in {descricao_cor}, natural enamel shine."
-    )
+def obter_config_cor(selected_color):
+    cfg = CONFIG_POR_COR.get(selected_color) or CONFIG_POR_COR['bl2']
+    prompt_text = cfg['prompt']
+    seed_cfg = cfg.get('seed')
+    seed_usada = seed_cfg if seed_cfg is not None else random.randint(100000, 999999)
+    return prompt_text, seed_usada
 
 @app.route('/register', methods=['POST'])
 def register():
@@ -1111,10 +1141,9 @@ def process_smile():
         file_data = file_resp.json()
         input_image_url = file_data.get("urls", {}).get("get") or file_data.get("url")
 
-        prompt_text = montar_prompt_por_cor(selected_color)
-        seed_usada = 682198
+        prompt_text, seed_usada = obter_config_cor(selected_color)
 
-        print(f"[REPLICATE REST] Disparando Flux 2 Pro (2 MP) | Cor: {selected_color.upper()} | Seed fixa: {seed_usada}...")
+        print(f"[REPLICATE REST] Disparando Flux 2 Pro (2 MP) | Cor: {selected_color.upper()} | Seed dedicada: {seed_usada}...")
 
         payload = {
             "input": {

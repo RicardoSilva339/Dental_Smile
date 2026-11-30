@@ -1,15 +1,109 @@
 import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:camera/camera.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:image/image.dart' as img;
-import 'package:google_mlkit_face_detection/google_mlkit_face_detection.dart';
 
 class _ProcessResult {
         final File file;
         final String? erro;
         _ProcessResult({required this.file, this.erro});
+}
+
+class _CropIsolateParams {
+        final String sourcePath;
+        final String outPath;
+        final double boxW;
+        final double boxH;
+        final List<double> matrixStorage;
+        final int targetSize;
+
+        const _CropIsolateParams({
+                required this.sourcePath,
+                required this.outPath,
+                required this.boxW,
+                required this.boxH,
+                required this.matrixStorage,
+                required this.targetSize,
+        });
+}
+
+/// Executa fora da thread principal (isolate) para evitar "Dental Smile nao esta respondendo".
+Future<String?> _processarMolduraEmIsolate(_CropIsolateParams params) async {
+        try {
+                final bytes = await File(params.sourcePath).readAsBytes();
+                final img.Image? decodificada = img.decodeImage(bytes);
+                if (decodificada == null) return null;
+
+                final img.Image imagem = img.bakeOrientation(decodificada);
+
+                final double imgAspect = imagem.width / imagem.height;
+                final double boxAspect = params.boxW / params.boxH;
+
+                double baseW;
+                double baseH;
+                double baseOffsetX;
+                double baseOffsetY;
+
+                if (imgAspect > boxAspect) {
+                        baseW = params.boxW;
+                        baseH = params.boxW / imgAspect;
+                        baseOffsetX = 0;
+                        baseOffsetY = (params.boxH - baseH) / 2.0;
+                } else {
+                        baseH = params.boxH;
+                        baseW = params.boxH * imgAspect;
+                        baseOffsetX = (params.boxW - baseW) / 2.0;
+                        baseOffsetY = 0;
+                }
+
+                final Matrix4 transform = Matrix4.fromList(params.matrixStorage);
+                final Matrix4 inv = Matrix4.inverted(transform);
+
+                Offset toImageCoord(Offset framePt) {
+                        final Offset localPt = MatrixUtils.transformPoint(inv, framePt);
+                        final double nx = ((localPt.dx - baseOffsetX) / baseW).clamp(0.0, 1.0);
+                        final double ny = ((localPt.dy - baseOffsetY) / baseH).clamp(0.0, 1.0);
+                        return Offset(nx * imagem.width, ny * imagem.height);
+                }
+
+                final Offset pTopLeft = toImageCoord(Offset.zero);
+                final Offset pBottomRight = toImageCoord(Offset(params.boxW, params.boxH));
+
+                int cropX = pTopLeft.dx.floor().clamp(0, imagem.width - 1);
+                int cropY = pTopLeft.dy.floor().clamp(0, imagem.height - 1);
+                int cropW = (pBottomRight.dx - pTopLeft.dx).round();
+                int cropH = (pBottomRight.dy - pTopLeft.dy).round();
+
+                if (cropW < 64) cropW = imagem.width;
+                if (cropH < 64) cropH = imagem.height;
+                if (cropX + cropW > imagem.width) cropW = imagem.width - cropX;
+                if (cropY + cropH > imagem.height) cropH = imagem.height - cropY;
+
+                final img.Image recortada = img.copyCrop(
+                        imagem,
+                        x: cropX,
+                        y: cropY,
+                        width: cropW,
+                        height: cropH,
+                );
+
+                final img.Image finalAlta = img.copyResize(
+                        recortada,
+                        width: params.targetSize,
+                        height: params.targetSize,
+                        interpolation: img.Interpolation.linear,
+                );
+
+                final jpgBytes = img.encodeJpg(finalAlta, quality: 86);
+                await File(params.outPath).writeAsBytes(jpgBytes, flush: true);
+                return params.outPath;
+        } catch (e) {
+                debugPrint("Erro no isolate de recorte da moldura: $e");
+                return null;
+        }
 }
 
 class CaptureScreen extends StatefulWidget {
@@ -30,13 +124,6 @@ class _CaptureScreenState extends State<CaptureScreen> {
         static const int _targetSize = 1424;
         static const String _kHideCaptureInstructionsKey =
             'ocultar_instrucoes_captura';
-
-        final FaceDetector _faceDetector = FaceDetector(
-                options: FaceDetectorOptions(
-                        enableLandmarks: true,
-                        performanceMode: FaceDetectorMode.accurate,
-                ),
-        );
 
         @override
         void initState() {
@@ -99,7 +186,6 @@ class _CaptureScreenState extends State<CaptureScreen> {
         @override
         void dispose() {
                 _controller?.dispose();
-                _faceDetector.close();
                 super.dispose();
         }
 
@@ -241,7 +327,7 @@ class _CaptureScreenState extends State<CaptureScreen> {
             File imagemAjustada,
             ) async {
                 try {
-                        if (!imagemAjustada.existsSync() || await imagemAjustada.length() == 0) {
+                        if (!await imagemAjustada.exists() || await imagemAjustada.length() == 0) {
                                 return _ProcessResult(
                                         file: imagemAjustada,
                                         erro: "Falha ao ler a imagem ajustada.",
@@ -469,16 +555,11 @@ class _TelaAjusteMolduraCapturaState extends State<_TelaAjusteMolduraCaptura> {
                 if (_salvando) return;
                 setState(() => _salvando = true);
 
-                try {
-                        final bytes = await widget.imageFile.readAsBytes();
-                        final img.Image? decodificada = img.decodeImage(bytes);
-                        if (decodificada == null) {
-                                if (!mounted) return;
-                                Navigator.pop(context, widget.imageFile);
-                                return;
-                        }
+                // Garante um frame livre para desenhar o spinner e "Aplicando..." na UI
+                await Future.delayed(const Duration(milliseconds: 30));
+                if (!mounted) return;
 
-                        final img.Image imagem = img.bakeOrientation(decodificada);
+                try {
                         final box =
                         _molduraKey.currentContext?.findRenderObject() as RenderBox?;
 
@@ -488,74 +569,27 @@ class _TelaAjusteMolduraCapturaState extends State<_TelaAjusteMolduraCaptura> {
                                 return;
                         }
 
-                        final double boxW = box.size.width;
-                        final double boxH = box.size.height;
-
-                        final double imgAspect = imagem.width / imagem.height;
-                        final double boxAspect = boxW / boxH;
-
-                        double baseW;
-                        double baseH;
-                        double baseOffsetX;
-                        double baseOffsetY;
-
-                        if (imgAspect > boxAspect) {
-                                baseW = boxW;
-                                baseH = boxW / imgAspect;
-                                baseOffsetX = 0;
-                                baseOffsetY = (boxH - baseH) / 2.0;
-                        } else {
-                                baseH = boxH;
-                                baseW = boxH * imgAspect;
-                                baseOffsetX = (boxW - baseW) / 2.0;
-                                baseOffsetY = 0;
-                        }
-
-                        final Matrix4 inv =
-                        Matrix4.inverted(_transformationController.value);
-
-                        Offset toImageCoord(Offset framePt) {
-                                final Offset localPt = MatrixUtils.transformPoint(inv, framePt);
-                                final double nx = ((localPt.dx - baseOffsetX) / baseW).clamp(0.0, 1.0);
-                                final double ny = ((localPt.dy - baseOffsetY) / baseH).clamp(0.0, 1.0);
-                                return Offset(nx * imagem.width, ny * imagem.height);
-                        }
-
-                        final Offset pTopLeft = toImageCoord(Offset.zero);
-                        final Offset pBottomRight = toImageCoord(Offset(boxW, boxH));
-
-                        int cropX = pTopLeft.dx.floor().clamp(0, imagem.width - 1);
-                        int cropY = pTopLeft.dy.floor().clamp(0, imagem.height - 1);
-                        int cropW = (pBottomRight.dx - pTopLeft.dx).round();
-                        int cropH = (pBottomRight.dy - pTopLeft.dy).round();
-
-                        if (cropW < 64) cropW = imagem.width;
-                        if (cropH < 64) cropH = imagem.height;
-                        if (cropX + cropW > imagem.width) cropW = imagem.width - cropX;
-                        if (cropY + cropH > imagem.height) cropH = imagem.height - cropY;
-
-                        final img.Image recortada = img.copyCrop(
-                                imagem,
-                                x: cropX,
-                                y: cropY,
-                                width: cropW,
-                                height: cropH,
-                        );
-
-                        final img.Image finalAlta = img.copyResize(
-                                recortada,
-                                width: widget.targetSize,
-                                height: widget.targetSize,
-                                interpolation: img.Interpolation.cubic,
-                        );
-
                         final outPath =
                             '${widget.imageFile.path}_moldura_${DateTime.now().millisecondsSinceEpoch}.jpg';
-                        final File outFile = File(outPath)
-                                ..writeAsBytesSync(img.encodeJpg(finalAlta, quality: 85));
+
+                        final String? resultadoPath = await compute(
+                                _processarMolduraEmIsolate,
+                                _CropIsolateParams(
+                                        sourcePath: widget.imageFile.path,
+                                        outPath: outPath,
+                                        boxW: box.size.width,
+                                        boxH: box.size.height,
+                                        matrixStorage: List<double>.from(_transformationController.value.storage),
+                                        targetSize: widget.targetSize,
+                                ),
+                        );
 
                         if (!mounted) return;
-                        Navigator.pop(context, outFile);
+                        if (resultadoPath != null) {
+                                Navigator.pop(context, File(resultadoPath));
+                        } else {
+                                Navigator.pop(context, widget.imageFile);
+                        }
                 } catch (e) {
                         debugPrint("Erro ao recortar moldura: $e");
                         if (!mounted) return;
