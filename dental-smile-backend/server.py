@@ -79,15 +79,14 @@ ESCALA_BL_REFERENCIA = {
 # ==============================================================================
 # CONFIGURACAO 100% ISOLADA POR COR (BL1, BL2, BL3, BL4)
 # - Cada cor possui seu proprio prompt e sua propria seed.
-# - Alterar BL2, BL3 ou BL4 NUNCA interfere no BL1 (padrao DS-276 aprovado).
-# - Para testar seed aleatoria em uma cor especifica, defina "seed": None nela.
+# - Alterar BL1 NUNCA interfere em BL2, BL3 ou BL4.
 # ==============================================================================
 CONFIG_POR_COR = {
     'bl1': {
-        'seed': 682198,  # Seed aprovada no DS-276
+        'seed': 682198,
         'prompt': (
             "Keep exact face, glasses, lips, and skin unchanged. "
-            "Upper central teeth touching side by side with no gap, natural tooth size and normal smile opening. "
+            "Close the center gap between the two upper front teeth with wide porcelain veneers meeting seamlessly in the midline, natural tooth size and normal smile opening. "
             "Porcelain veneers in ultra-bright porcelain white shade BL1 (0M1) on all visible teeth, natural enamel shine."
         ),
     },
@@ -218,7 +217,7 @@ def init_db():
 
 init_db()
 
-print("Servidor iniciado com Flux 2 Pro 2MP (Configuracao isolada por cor BL1/BL2/BL3/BL4 + Seed individual) + Mercado Pago")
+print("Servidor iniciado com Flux 2 Pro 2MP (BL1 diastema ajustado | Seed 682198) + Mercado Pago")
 
 def enviar_email_codigo(destinatario, nome, codigo, assunto="Codigo de Verificacao - Dental Smile"):
     if not RESEND_API_KEY:
