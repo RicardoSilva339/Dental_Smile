@@ -86,7 +86,7 @@ CONFIG_POR_COR = {
         'seed': 682198,
         'prompt': (
             "Keep exact face, glasses, lips, and skin unchanged. "
-            "Close the center gap between the two upper front teeth with wide porcelain veneers meeting seamlessly in the midline, natural tooth size and normal smile opening. "
+            "Eliminate all gaps and dark spaces between upper front teeth, tightly closed interdental contacts, harmonious slightly longer upper incisor veneer proportions (+1mm incisal length) and normal smile opening. "
             "Porcelain veneers in ultra-bright porcelain white shade BL1 (0M1) on all visible teeth, natural enamel shine."
         ),
     },
@@ -217,7 +217,7 @@ def init_db():
 
 init_db()
 
-print("Servidor iniciado com Flux 2 Pro 2MP (BL1 diastema ajustado | Seed 682198) + Mercado Pago")
+print("Servidor iniciado com Flux 2 Pro 2MP (BL1 diastema fechado + protecao de barba/pele) + Mercado Pago")
 
 def enviar_email_codigo(destinatario, nome, codigo, assunto="Codigo de Verificacao - Dental Smile"):
     if not RESEND_API_KEY:
@@ -345,6 +345,56 @@ def obter_config_cor(selected_color):
     seed_cfg = cfg.get('seed')
     seed_usada = seed_cfg if seed_cfg is not None else random.randint(100000, 999999)
     return prompt_text, seed_usada
+
+def aplicar_mascara_boca_preservando_rosto(orig_rgb, ai_rgb):
+    """
+    Detecta exatamente onde os dentes mudaram entre a imagem original e a gerada,
+    expande suavemente apenas para os labios e preserva 100% da pele, barba,
+    poros, oculos e fundo da foto original.
+    """
+    h, w, _ = orig_rgb.shape
+
+    # Diferenca absoluta em escala de cinza entre original e IA
+    gray_orig = cv2.cvtColor(orig_rgb, cv2.COLOR_RGB2GRAY).astype(np.float32)
+    gray_ai = cv2.cvtColor(ai_rgb, cv2.COLOR_RGB2GRAY).astype(np.float32)
+    diff = np.abs(gray_ai - gray_orig)
+
+    # Restringe a busca de mudancas a regiao central inferior onde fica a boca
+    roi_mask = np.zeros((h, w), dtype=np.uint8)
+    cv2.ellipse(
+        roi_mask,
+        (int(w * 0.50), int(h * 0.68)),
+        (int(w * 0.24), int(h * 0.14)),
+        0, 0, 360, 255, -1
+    )
+
+    diff_boca = (diff * (roi_mask / 255.0)).astype(np.uint8)
+    _, thresh = cv2.threshold(diff_boca, 18, 255, cv2.THRESH_BINARY)
+
+    # Remove ruidos isolados e une a arcada dentaria em um bloco continuo
+    kernel_close = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (35, 25))
+    mask_dentes = cv2.morphologyEx(thresh, cv2.MORPH_CLOSE, kernel_close)
+
+    # Se por algum motivo nao detectar diferenca suficiente, usa elipse segura da boca
+    if cv2.countNonZero(mask_dentes) < 1500:
+        mask_dentes = np.zeros((h, w), dtype=np.uint8)
+        cv2.ellipse(
+            mask_dentes,
+            (int(w * 0.50), int(h * 0.68)),
+            (int(w * 0.16), int(h * 0.08)),
+            0, 0, 360, 255, -1
+        )
+    else:
+        # Expande apenas o necessario para cobrir borda interna dos labios sem invadir a barba
+        kernel_dilate = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (29, 21))
+        mask_dentes = cv2.dilate(mask_dentes, kernel_dilate, iterations=1)
+
+    # Suaviza a transicao nas bordas dos labios (feathering)
+    alpha = cv2.GaussianBlur(mask_dentes.astype(np.float32) / 255.0, (41, 41), 0)
+    alpha_3c = np.repeat(alpha[:, :, np.newaxis], 3, axis=2)
+
+    combinada = (ai_rgb.astype(np.float32) * alpha_3c + orig_rgb.astype(np.float32) * (1.0 - alpha_3c))
+    return np.clip(combinada, 0, 255).astype(np.uint8)
 
 @app.route('/register', methods=['POST'])
 def register():
@@ -1200,7 +1250,10 @@ def process_smile():
 
         ai_image_raw = Image.open(io.BytesIO(img_download.content)).convert("RGB")
         ai_crop_restaurado = ai_image_raw.resize((1424, 1424), Image.Resampling.LANCZOS)
-        imagem_final_rgb = np.array(ai_crop_restaurado)
+        ai_rgb_np = np.array(ai_crop_restaurado)
+
+        # Preserva 100% da pele, barba, poros, oculos e fundo originais fora da boca
+        imagem_final_rgb = aplicar_mascara_boca_preservando_rosto(orig_proc_np, ai_rgb_np)
 
         # --- LOG DIAGNOSTICO REPLICATE ---
         pred_id = poll_data.get("id")
