@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:camera/camera.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:hive_flutter/hive_flutter.dart';
-import 'package:flutter_image_compress/flutter_image_compress.dart';
 import 'package:image/image.dart' as img;
 
 class _CropIsolateParams {
@@ -39,7 +38,7 @@ class _CenterSquareParams {
         });
 }
 
-/// Recorta o quadrado central 1:1 fechado no rosto (testa ao queixo) em isolate.
+/// Recorta o quadrado central 1:1 direto da imagem original sem compressao intermediaria.
 Future<String?> _recortarCentroQuadradoEmIsolate(_CenterSquareParams params) async {
         try {
                 final bytes = await File(params.sourcePath).readAsBytes();
@@ -63,14 +62,14 @@ Future<String?> _recortarCentroQuadradoEmIsolate(_CenterSquareParams params) asy
                         height: squareSide,
                 );
 
-                final img.Image final2048 = img.copyResize(
+                final img.Image finalAlta = img.copyResize(
                         quadrada,
                         width: params.targetSize,
                         height: params.targetSize,
-                        interpolation: img.Interpolation.linear,
+                        interpolation: img.Interpolation.cubic,
                 );
 
-                final jpgBytes = img.encodeJpg(final2048, quality: 94);
+                final jpgBytes = img.encodeJpg(finalAlta, quality: 97);
                 await File(params.outPath).writeAsBytes(jpgBytes, flush: true);
                 return params.outPath;
         } catch (e) {
@@ -143,10 +142,10 @@ Future<String?> _processarMolduraEmIsolate(_CropIsolateParams params) async {
                         recortada,
                         width: params.targetSize,
                         height: params.targetSize,
-                        interpolation: img.Interpolation.linear,
+                        interpolation: img.Interpolation.cubic,
                 );
 
-                final jpgBytes = img.encodeJpg(finalAlta, quality: 94);
+                final jpgBytes = img.encodeJpg(finalAlta, quality: 97);
                 await File(params.outPath).writeAsBytes(jpgBytes, flush: true);
                 return params.outPath;
         } catch (e) {
@@ -212,11 +211,22 @@ class _CaptureScreenState extends State<CaptureScreen> {
                                 final desc = _cameras![cameraIndex];
                                 _controller = CameraController(
                                         desc,
-                                        ResolutionPreset.veryHigh,
+                                        ResolutionPreset.max,
                                         enableAudio: false,
                                 );
 
-                                await _controller!.initialize();
+                                try {
+                                        await _controller!.initialize();
+                                } catch (_) {
+                                        await _controller?.dispose();
+                                        _controller = CameraController(
+                                                desc,
+                                                ResolutionPreset.veryHigh,
+                                                enableAudio: false,
+                                        );
+                                        await _controller!.initialize();
+                                }
+
                                 if (!mounted) return;
 
                                 try {
@@ -300,44 +310,27 @@ class _CaptureScreenState extends State<CaptureScreen> {
                 );
         }
 
-        /// Recorta o centro quadrado 1:1 fechado no rosto (testa ao queixo) em 2048x2048.
-        Future<File> _processarNativoRapido(String sourcePath) async {
-                final String tempCompressedPath =
-                    '${sourcePath}_tmp_${DateTime.now().millisecondsSinceEpoch}.jpg';
+        /// Recorta direto da foto original em isolate (qualidade 97, interpolacao cubic, 2048x2048).
+        Future<File> _processarAltaNitidez(String sourcePath) async {
                 final String finalOutPath =
-                    '${sourcePath}_ds2048_${DateTime.now().millisecondsSinceEpoch}.jpg';
+                    '${sourcePath}_ds2048_hq_${DateTime.now().millisecondsSinceEpoch}.jpg';
 
                 try {
-                        final XFile? compressed = await FlutterImageCompress.compressAndGetFile(
-                                sourcePath,
-                                tempCompressedPath,
-                                minWidth: 2200,
-                                minHeight: 2200,
-                                quality: 96,
-                                format: CompressFormat.jpeg,
-                                keepExif: false,
-                        );
-
-                        final String pathParaRecorte = compressed?.path ?? sourcePath;
-
                         final String? croppedPath = await compute(
                                 _recortarCentroQuadradoEmIsolate,
                                 _CenterSquareParams(
-                                        sourcePath: pathParaRecorte,
+                                        sourcePath: sourcePath,
                                         outPath: finalOutPath,
                                         targetSize: _targetSize,
-                                        cropFactor: 0.86,
+                                        cropFactor: 0.90,
                                 ),
                         );
 
                         if (croppedPath != null) {
                                 return File(croppedPath);
                         }
-                        if (compressed != null) {
-                                return File(compressed.path);
-                        }
                 } catch (e) {
-                        debugPrint("Erro no recorte quadrado rapido: $e");
+                        debugPrint("Erro no recorte alta nitidez: $e");
                 }
 
                 return File(sourcePath);
@@ -365,7 +358,7 @@ class _CaptureScreenState extends State<CaptureScreen> {
                                 } catch (_) {}
                         }
 
-                        final File imagemFinal = await _processarNativoRapido(picture.path);
+                        final File imagemFinal = await _processarAltaNitidez(picture.path);
 
                         if (!await imagemFinal.exists() || await imagemFinal.length() == 0) {
                                 if (!mounted) return;
