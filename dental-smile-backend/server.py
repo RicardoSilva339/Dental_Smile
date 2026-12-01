@@ -76,40 +76,38 @@ ESCALA_BL_REFERENCIA = {
 
 # ==============================================================================
 # CONFIGURACAO 100% ISOLADA POR COR (BL1, BL2, BL3, BL4)
-# - Base da anatomia nota 9 (DS-282) sem mascaras artificiais.
-# - Ajuste focado em branco, brilho e realismo de porcelana/esmalte natural.
 # ==============================================================================
 CONFIG_POR_COR = {
     'bl1': {
         'seed': 682198,
         'prompt': (
-            "Keep exact face, glasses, lips, and skin unchanged. "
-            "Eliminate all gaps and dark spaces between upper front teeth, tightly closed interdental contacts, harmonious slightly longer upper incisor veneer proportions (+1mm incisal length) and normal smile opening. "
-            "Realistic bright white porcelain veneers in shade BL1 (0M1) with natural glossy enamel shine, subtle incisal translucency, and lifelike natural tooth texture."
+            "Keep exact face, glasses, lips, and skin unchanged without over-brightening skin or glare. "
+            "Close gaps and dark spaces between front teeth cleanly, keep natural tooth length and harmonious proportions without distortion. "
+            "Apply bright white porcelain veneer appearance in shade BL1 (0M1) evenly across visible teeth with natural enamel sheen and realistic texture."
         ),
     },
     'bl2': {
         'seed': 682198,
         'prompt': (
-            "Keep exact face, glasses, lips, and skin unchanged. "
-            "Eliminate all gaps and dark spaces between upper front teeth, tightly closed interdental contacts, harmonious slightly longer upper incisor veneer proportions (+1mm incisal length) and normal smile opening. "
-            "Realistic bright porcelain veneers in shade BL2 (0M2) with natural glossy enamel shine, subtle incisal translucency, and lifelike natural tooth texture."
+            "Keep exact face, glasses, lips, and natural skin lighting unchanged without over-brightening skin or adding excess glare. "
+            "Close gaps and dark spaces between upper and lower front teeth cleanly, align teeth smoothly, and keep natural tooth proportions and gumline without distortion. "
+            "Transform all visible teeth to a clean, uniform bright white shade BL2 (0M2 / 1M1), removing yellow tint and dark spots, with a subtle natural porcelain sheen."
         ),
     },
     'bl3': {
         'seed': 682198,
         'prompt': (
-            "Keep exact face, glasses, lips, and skin unchanged. "
-            "Eliminate all gaps and dark spaces between upper front teeth, tightly closed interdental contacts, harmonious slightly longer upper incisor veneer proportions (+1mm incisal length) and normal smile opening. "
-            "Realistic natural bright porcelain veneers in shade BL3 (1M2) with natural glossy enamel shine, subtle incisal translucency, and lifelike natural tooth texture."
+            "Keep exact face, glasses, lips, and natural skin lighting unchanged without over-brightening skin or adding excess glare. "
+            "Close gaps and dark spaces between front teeth cleanly and keep natural tooth proportions without distortion. "
+            "Apply a balanced natural bright white shade BL3 (1M2 / 2M1) evenly across visible teeth with realistic enamel texture and soft sheen."
         ),
     },
     'bl4': {
         'seed': 682198,
         'prompt': (
-            "Keep exact face, glasses, lips, and skin unchanged. "
-            "Eliminate all gaps and dark spaces between upper front teeth, tightly closed interdental contacts, harmonious slightly longer upper incisor veneer proportions (+1mm incisal length) and normal smile opening. "
-            "Realistic soft natural ivory porcelain veneers in shade BL4 (3M2) with natural glossy enamel shine, subtle incisal translucency, and lifelike natural tooth texture."
+            "Keep exact face, glasses, lips, and natural skin lighting unchanged without over-brightening skin or adding excess glare. "
+            "Close gaps and dark spaces between front teeth cleanly and keep natural tooth proportions without distortion. "
+            "Apply a soft natural ivory tooth shade BL4 (3M2 / 3R1.5) evenly across visible teeth with natural enamel shine and realistic texture."
         ),
     },
 }
@@ -1114,12 +1112,10 @@ def process_smile():
         print(f"[PYTHON REST] Imagem recebida (2048x2048 - ~4MP) | Cor: {selected_color.upper()} | Ref: {ref_info['tons']}")
         print("=" * 60)
 
-        # Copia JPEG otimizada para exibir o "Antes" no app sem inflar o payload de retorno
         buffered_orig_jpg = io.BytesIO()
         img_proc.save(buffered_orig_jpg, format="JPEG", quality=90, optimize=True)
         original_processed_b64 = base64.b64encode(buffered_orig_jpg.getvalue()).decode('utf-8')
 
-        # Upload JPEG alta nitidez (q96) em 2048x2048 para o Replicate (mais rapido que PNG sem perda, mantendo detalhes)
         buffered_replicate_jpg = io.BytesIO()
         img_proc.save(buffered_replicate_jpg, format="JPEG", quality=96, optimize=True)
 
