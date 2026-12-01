@@ -1,6 +1,7 @@
 name: dental_smile
 description: Aplicativo de simulação de sorriso
 publish_to: 'none'
+version: 1.0.1+2
 
 environment:
   sdk: ">=3.0.0 <4.0.0"
