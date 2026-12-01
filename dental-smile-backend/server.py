@@ -6,11 +6,9 @@ import time
 import psycopg2
 import traceback
 import requests
-import numpy as np
 import mercadopago
 from flask import Flask, request, jsonify
 from PIL import Image, ImageOps
-import cv2
 
 app = Flask(__name__)
 
@@ -78,8 +76,8 @@ ESCALA_BL_REFERENCIA = {
 
 # ==============================================================================
 # CONFIGURACAO 100% ISOLADA POR COR (BL1, BL2, BL3, BL4)
-# - Base exata da anatomia nota 9 (DS-282) com seed 682198.
-# - Realismo clinico: translucidez incisal, textura de esmalte e sombra interdental.
+# - Base da anatomia nota 9 (DS-282) sem mascaras artificiais.
+# - Ajuste focado em branco, brilho e realismo de porcelana/esmalte natural.
 # ==============================================================================
 CONFIG_POR_COR = {
     'bl1': {
@@ -87,7 +85,7 @@ CONFIG_POR_COR = {
         'prompt': (
             "Keep exact face, glasses, lips, and skin unchanged. "
             "Eliminate all gaps and dark spaces between upper front teeth, tightly closed interdental contacts, harmonious slightly longer upper incisor veneer proportions (+1mm incisal length) and normal smile opening. "
-            "Photorealistic porcelain veneers in luminous porcelain white shade BL1 (0M1) on all visible teeth, natural incisal translucency, realistic enamel surface texture, subtle interdental shading, and natural enamel shine."
+            "Realistic bright white porcelain veneers in shade BL1 (0M1) with natural glossy enamel shine, subtle incisal translucency, and lifelike natural tooth texture."
         ),
     },
     'bl2': {
@@ -95,7 +93,7 @@ CONFIG_POR_COR = {
         'prompt': (
             "Keep exact face, glasses, lips, and skin unchanged. "
             "Eliminate all gaps and dark spaces between upper front teeth, tightly closed interdental contacts, harmonious slightly longer upper incisor veneer proportions (+1mm incisal length) and normal smile opening. "
-            "Photorealistic porcelain veneers in bright porcelain white shade BL2 (0M2) on all visible teeth, natural incisal translucency, realistic enamel surface texture, subtle interdental shading, and natural enamel shine."
+            "Realistic bright porcelain veneers in shade BL2 (0M2) with natural glossy enamel shine, subtle incisal translucency, and lifelike natural tooth texture."
         ),
     },
     'bl3': {
@@ -103,7 +101,7 @@ CONFIG_POR_COR = {
         'prompt': (
             "Keep exact face, glasses, lips, and skin unchanged. "
             "Eliminate all gaps and dark spaces between upper front teeth, tightly closed interdental contacts, harmonious slightly longer upper incisor veneer proportions (+1mm incisal length) and normal smile opening. "
-            "Photorealistic porcelain veneers in natural bright porcelain white shade BL3 (1M2) on all visible teeth, natural incisal translucency, realistic enamel surface texture, subtle interdental shading, and natural enamel shine."
+            "Realistic natural bright porcelain veneers in shade BL3 (1M2) with natural glossy enamel shine, subtle incisal translucency, and lifelike natural tooth texture."
         ),
     },
     'bl4': {
@@ -111,7 +109,7 @@ CONFIG_POR_COR = {
         'prompt': (
             "Keep exact face, glasses, lips, and skin unchanged. "
             "Eliminate all gaps and dark spaces between upper front teeth, tightly closed interdental contacts, harmonious slightly longer upper incisor veneer proportions (+1mm incisal length) and normal smile opening. "
-            "Photorealistic porcelain veneers in soft natural ivory porcelain white shade BL4 (3M2) on all visible teeth, natural incisal translucency, realistic enamel surface texture, subtle interdental shading, and natural enamel shine."
+            "Realistic soft natural ivory porcelain veneers in shade BL4 (3M2) with natural glossy enamel shine, subtle incisal translucency, and lifelike natural tooth texture."
         ),
     },
 }
@@ -217,7 +215,7 @@ def init_db():
 
 init_db()
 
-print("Servidor iniciado com Flux 2 Pro 2MP (Anatomia DS-282 + Realismo clinico de porcelana + Sem halo) + Mercado Pago")
+print("Servidor iniciado com Flux 2 Pro 2MP (Anatomia DS-282 + Branco, brilho e realismo sem mascara) + Mercado Pago")
 
 def enviar_email_codigo(destinatario, nome, codigo, assunto="Codigo de Verificacao - Dental Smile"):
     if not RESEND_API_KEY:
@@ -345,49 +343,6 @@ def obter_config_cor(selected_color):
     seed_cfg = cfg.get('seed')
     seed_usada = seed_cfg if seed_cfg is not None else random.randint(100000, 999999)
     return prompt_text, seed_usada
-
-def aplicar_mascara_boca_preservando_rosto(orig_rgb, ai_rgb):
-    """
-    Mescla apenas a regiao dos dentes/sorriso mantendo pele, labios externos,
-    barba, poros, oculos e fundo da foto original sem halo claro.
-    """
-    h, w, _ = orig_rgb.shape
-
-    gray_orig = cv2.cvtColor(orig_rgb, cv2.COLOR_RGB2GRAY).astype(np.float32)
-    gray_ai = cv2.cvtColor(ai_rgb, cv2.COLOR_RGB2GRAY).astype(np.float32)
-    diff = np.abs(gray_ai - gray_orig)
-
-    roi_mask = np.zeros((h, w), dtype=np.uint8)
-    cv2.ellipse(
-        roi_mask,
-        (int(w * 0.50), int(h * 0.67)),
-        (int(w * 0.19), int(h * 0.10)),
-        0, 0, 360, 255, -1
-    )
-
-    diff_boca = (diff * (roi_mask / 255.0)).astype(np.uint8)
-    _, thresh = cv2.threshold(diff_boca, 32, 255, cv2.THRESH_BINARY)
-
-    kernel_close = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (25, 19))
-    mask_dentes = cv2.morphologyEx(thresh, cv2.MORPH_CLOSE, kernel_close)
-
-    if cv2.countNonZero(mask_dentes) < 1200:
-        mask_dentes = np.zeros((h, w), dtype=np.uint8)
-        cv2.ellipse(
-            mask_dentes,
-            (int(w * 0.50), int(h * 0.67)),
-            (int(w * 0.14), int(h * 0.065)),
-            0, 0, 360, 255, -1
-        )
-    else:
-        kernel_dilate = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (15, 13))
-        mask_dentes = cv2.dilate(mask_dentes, kernel_dilate, iterations=1)
-
-    alpha = cv2.GaussianBlur(mask_dentes.astype(np.float32) / 255.0, (21, 21), 0)
-    alpha_3c = np.repeat(alpha[:, :, np.newaxis], 3, axis=2)
-
-    combinada = (ai_rgb.astype(np.float32) * alpha_3c + orig_rgb.astype(np.float32) * (1.0 - alpha_3c))
-    return np.clip(combinada, 0, 255).astype(np.uint8)
 
 @app.route('/register', methods=['POST'])
 def register():
@@ -1152,7 +1107,6 @@ def process_smile():
 
         rgb_image = orig_image.convert("RGB")
         img_proc = rgb_image.resize((1424, 1424), Image.Resampling.LANCZOS)
-        orig_proc_np = np.array(img_proc)
 
         ref_info = ESCALA_BL_REFERENCIA.get(selected_color, ESCALA_BL_REFERENCIA['bl2'])
         print("=" * 60)
@@ -1243,37 +1197,10 @@ def process_smile():
 
         ai_image_raw = Image.open(io.BytesIO(img_download.content)).convert("RGB")
         ai_crop_restaurado = ai_image_raw.resize((1424, 1424), Image.Resampling.LANCZOS)
-        ai_rgb_np = np.array(ai_crop_restaurado)
 
-        # Preserva 100% da pele, barba, poros, oculos e fundo originais fora da boca
-        imagem_final_rgb = aplicar_mascara_boca_preservando_rosto(orig_proc_np, ai_rgb_np)
-
-        # --- LOG DIAGNOSTICO REPLICATE ---
-        pred_id = poll_data.get("id")
-        pred_status = poll_data.get("status")
-        pred_metrics = poll_data.get("metrics", {})
-        seed_eco = (poll_data.get("input") or {}).get("seed", seed_usada)
-
-        hsv_orig = cv2.cvtColor(orig_proc_np, cv2.COLOR_RGB2HSV).astype(np.float32)
-        hsv_final = cv2.cvtColor(imagem_final_rgb, cv2.COLOR_RGB2HSV).astype(np.float32)
-
-        h_m, w_m, _ = orig_proc_np.shape
-        y1, y2 = int(h_m * 0.44), int(h_m * 0.60)
-        x1, x2 = int(w_m * 0.30), int(w_m * 0.70)
-
-        print("-" * 60)
-        print(f"[DIAG] Cor={selected_color.upper()} | SeedEnviada={seed_usada} | SeedEco={seed_eco} | PredID={pred_id} | Status={pred_status} | Metrics={pred_metrics}")
-        print(f"[DIAG] Model={poll_data.get('model')} | Version={poll_data.get('version')}")
-        print(f"[DIAG] InputEco={poll_data.get('input')}")
-        if poll_data.get("logs"):
-            print(f"[DIAG] ReplicateLogs={poll_data.get('logs')}")
-        print(f"[DIAG] Boca ORIG  RGB=({orig_proc_np[y1:y2, x1:x2, 0].mean():.1f}, {orig_proc_np[y1:y2, x1:x2, 1].mean():.1f}, {orig_proc_np[y1:y2, x1:x2, 2].mean():.1f}) | S={hsv_orig[y1:y2, x1:x2, 1].mean():.1f} V={hsv_orig[y1:y2, x1:x2, 2].mean():.1f}")
-        print(f"[DIAG] Boca FINAL RGB=({imagem_final_rgb[y1:y2, x1:x2, 0].mean():.1f}, {imagem_final_rgb[y1:y2, x1:x2, 1].mean():.1f}, {imagem_final_rgb[y1:y2, x1:x2, 2].mean():.1f}) | S={hsv_final[y1:y2, x1:x2, 1].mean():.1f} V={hsv_final[y1:y2, x1:x2, 2].mean():.1f}")
-        print("-" * 60)
-
-        final_bgr = cv2.cvtColor(imagem_final_rgb, cv2.COLOR_RGB2BGR)
-        _, buffer = cv2.imencode('.jpg', final_bgr, [cv2.IMWRITE_JPEG_QUALITY, 88])
-        processed_b64 = base64.b64encode(buffer).decode('utf-8')
+        buffered_out = io.BytesIO()
+        ai_crop_restaurado.save(buffered_out, format="JPEG", quality=88)
+        processed_b64 = base64.b64encode(buffered_out.getvalue()).decode('utf-8')
 
         cur.execute("UPDATE usuarios SET creditos = creditos - 1 WHERE api_key = %s OR email = %s RETURNING creditos;", (api_key, api_key))
         novo_saldo = cur.fetchone()[0]
