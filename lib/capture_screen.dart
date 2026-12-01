@@ -4,39 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:camera/camera.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:hive_flutter/hive_flutter.dart';
+import 'package:flutter_image_compress/flutter_image_compress.dart';
 import 'package:image/image.dart' as img;
-
-class _ProcessResult {
-        final File file;
-        final String? erro;
-        _ProcessResult({required this.file, this.erro});
-}
-
-class _OvalCropIsolateParams {
-        final String sourcePath;
-        final String outPath;
-        final double previewW;
-        final double previewH;
-        final double ovalCenterXFrac;
-        final double ovalCenterYFrac;
-        final double ovalRadiusXFrac;
-        final double ovalRadiusYFrac;
-        final bool isFrontCamera;
-        final int targetSize;
-
-        const _OvalCropIsolateParams({
-                required this.sourcePath,
-                required this.outPath,
-                required this.previewW,
-                required this.previewH,
-                required this.ovalCenterXFrac,
-                required this.ovalCenterYFrac,
-                required this.ovalRadiusXFrac,
-                required this.ovalRadiusYFrac,
-                required this.isFrontCamera,
-                required this.targetSize,
-        });
-}
 
 class _CropIsolateParams {
         final String sourcePath;
@@ -56,87 +25,61 @@ class _CropIsolateParams {
         });
 }
 
-/// Recorta diretamente a regiao da guia oval fixa (testa ao queixo) em isolate.
-Future<String?> _processarGuiaOvalEmIsolate(_OvalCropIsolateParams params) async {
+class _CenterSquareParams {
+        final String sourcePath;
+        final String outPath;
+        final int targetSize;
+        final double cropFactor;
+
+        const _CenterSquareParams({
+                required this.sourcePath,
+                required this.outPath,
+                required this.targetSize,
+                required this.cropFactor,
+        });
+}
+
+/// Recorta o quadrado central 1:1 fechado no rosto (testa ao queixo) em isolate.
+Future<String?> _recortarCentroQuadradoEmIsolate(_CenterSquareParams params) async {
         try {
                 final bytes = await File(params.sourcePath).readAsBytes();
                 final img.Image? decodificada = img.decodeImage(bytes);
                 if (decodificada == null) return null;
 
-                img.Image imagem = img.bakeOrientation(decodificada);
-                if (params.isFrontCamera) {
-                        imagem = img.flipHorizontal(imagem);
-                }
+                final img.Image imagem = img.bakeOrientation(decodificada);
+                final int minSide =
+                imagem.width < imagem.height ? imagem.width : imagem.height;
+                final int squareSide =
+                (minSide * params.cropFactor).round().clamp(128, minSide);
 
-                final double imgAspect = imagem.width / imagem.height;
-                final double viewAspect = params.previewW / params.previewH;
+                final int cropX = ((imagem.width - squareSide) / 2).round();
+                final int cropY = ((imagem.height - squareSide) / 2).round();
 
-                double drawW;
-                double drawH;
-                double offsetX;
-                double offsetY;
-
-                if (imgAspect > viewAspect) {
-                        drawH = params.previewH;
-                        drawW = params.previewH * imgAspect;
-                        offsetX = (params.previewW - drawW) / 2.0;
-                        offsetY = 0;
-                } else {
-                        drawW = params.previewW;
-                        drawH = params.previewW / imgAspect;
-                        offsetX = 0;
-                        offsetY = (params.previewH - drawH) / 2.0;
-                }
-
-                final double boxHalfW = (params.previewW * params.ovalRadiusXFrac) * 1.12;
-                final double boxHalfH = (params.previewH * params.ovalRadiusYFrac) * 1.12;
-                final double centerX = params.previewW * params.ovalCenterXFrac;
-                final double centerY = params.previewH * params.ovalCenterYFrac;
-
-                final double sideView = (boxHalfW > boxHalfH ? boxHalfW : boxHalfH) * 2.0;
-                final double leftView = centerX - (sideView / 2.0);
-                final double topView = centerY - (sideView / 2.0);
-
-                final double nx1 = ((leftView - offsetX) / drawW).clamp(0.0, 1.0);
-                final double ny1 = ((topView - offsetY) / drawH).clamp(0.0, 1.0);
-                final double nx2 = ((leftView + sideView - offsetX) / drawW).clamp(0.0, 1.0);
-                final double ny2 = ((topView + sideView - offsetY) / drawH).clamp(0.0, 1.0);
-
-                int cropX = (nx1 * imagem.width).floor().clamp(0, imagem.width - 1);
-                int cropY = (ny1 * imagem.height).floor().clamp(0, imagem.height - 1);
-                int cropW = ((nx2 - nx1) * imagem.width).round();
-                int cropH = ((ny2 - ny1) * imagem.height).round();
-
-                if (cropW < 128) cropW = imagem.width;
-                if (cropH < 128) cropH = imagem.height;
-                if (cropX + cropW > imagem.width) cropW = imagem.width - cropX;
-                if (cropY + cropH > imagem.height) cropH = imagem.height - cropY;
-
-                final img.Image recortada = img.copyCrop(
+                final img.Image quadrada = img.copyCrop(
                         imagem,
                         x: cropX,
                         y: cropY,
-                        width: cropW,
-                        height: cropH,
+                        width: squareSide,
+                        height: squareSide,
                 );
 
-                final img.Image finalAlta = img.copyResize(
-                        recortada,
+                final img.Image final2048 = img.copyResize(
+                        quadrada,
                         width: params.targetSize,
                         height: params.targetSize,
-                        interpolation: img.Interpolation.cubic,
+                        interpolation: img.Interpolation.linear,
                 );
 
-                final jpgBytes = img.encodeJpg(finalAlta, quality: 96);
+                final jpgBytes = img.encodeJpg(final2048, quality: 94);
                 await File(params.outPath).writeAsBytes(jpgBytes, flush: true);
                 return params.outPath;
         } catch (e) {
-                debugPrint("Erro no isolate da guia oval: $e");
+                debugPrint("Erro no isolate de centro quadrado: $e");
                 return null;
         }
 }
 
-/// Executa fora da thread principal (isolate) para ajuste manual na galeria.
+/// Usado apenas para ajuste manual opcional ao escolher foto da galeria.
 Future<String?> _processarMolduraEmIsolate(_CropIsolateParams params) async {
         try {
                 final bytes = await File(params.sourcePath).readAsBytes();
@@ -200,10 +143,10 @@ Future<String?> _processarMolduraEmIsolate(_CropIsolateParams params) async {
                         recortada,
                         width: params.targetSize,
                         height: params.targetSize,
-                        interpolation: img.Interpolation.cubic,
+                        interpolation: img.Interpolation.linear,
                 );
 
-                final jpgBytes = img.encodeJpg(finalAlta, quality: 96);
+                final jpgBytes = img.encodeJpg(finalAlta, quality: 94);
                 await File(params.outPath).writeAsBytes(jpgBytes, flush: true);
                 return params.outPath;
         } catch (e) {
@@ -225,21 +168,15 @@ class _CaptureScreenState extends State<CaptureScreen> {
         bool _isCameraInitialized = false;
         bool _isCapturing = false;
         bool _ocultandoCameraParaAnalise = false;
+        bool _flashLigado = false;
         int _selectedCameraIndex = 0;
 
         double _minZoom = 1.0;
         double _maxZoom = 4.0;
-        double _currentZoom = 1.8;
-
-        final GlobalKey _previewKey = GlobalKey();
+        double _currentZoom = 1.5;
 
         static const int _targetSize = 2048;
         static const String _kHideCaptureInstructionsKey = 'ocultar_instrucoes_captura';
-
-        static const double _ovalCenterXFrac = 0.50;
-        static const double _ovalCenterYFrac = 0.48;
-        static const double _ovalRadiusXFrac = 0.34;
-        static const double _ovalRadiusYFrac = 0.28;
 
         @override
         void initState() {
@@ -275,18 +212,22 @@ class _CaptureScreenState extends State<CaptureScreen> {
                                 final desc = _cameras![cameraIndex];
                                 _controller = CameraController(
                                         desc,
-                                        ResolutionPreset.max,
+                                        ResolutionPreset.veryHigh,
                                         enableAudio: false,
                                 );
 
                                 await _controller!.initialize();
                                 if (!mounted) return;
 
+                                try {
+                                        await _controller!.setFlashMode(FlashMode.off);
+                                } catch (_) {}
+
                                 _minZoom = await _controller!.getMinZoomLevel();
                                 _maxZoom = await _controller!.getMaxZoomLevel();
 
-                                final bool isFront = desc.lensDirection == CameraLensDirection.front;
-                                final double zoomDesejado = isFront ? 1.3 : 1.8;
+                                final double zoomDesejado =
+                                (_currentZoom >= 1.5) ? _currentZoom : 1.5;
                                 final double zoomAplicado = zoomDesejado.clamp(_minZoom, _maxZoom);
 
                                 await _controller!.setZoomLevel(zoomAplicado);
@@ -295,6 +236,7 @@ class _CaptureScreenState extends State<CaptureScreen> {
                                 setState(() {
                                         _selectedCameraIndex = cameraIndex;
                                         _currentZoom = zoomAplicado;
+                                        _flashLigado = false;
                                         _isCameraInitialized = true;
                                 });
                         }
@@ -313,6 +255,21 @@ class _CaptureScreenState extends State<CaptureScreen> {
                         }
                 } catch (e) {
                         debugPrint("Erro ao ajustar zoom: $e");
+                }
+        }
+
+        Future<void> _alternarFlash() async {
+                if (_controller == null || !_controller!.value.isInitialized) return;
+                final bool novoEstado = !_flashLigado;
+                try {
+                        await _controller!.setFlashMode(
+                                novoEstado ? FlashMode.torch : FlashMode.off,
+                        );
+                        if (mounted) {
+                                setState(() => _flashLigado = novoEstado);
+                        }
+                } catch (e) {
+                        debugPrint("Flash não suportado nesta câmera: $e");
                 }
         }
 
@@ -343,7 +300,50 @@ class _CaptureScreenState extends State<CaptureScreen> {
                 );
         }
 
-        Future<void> _captureDirectOval() async {
+        /// Recorta o centro quadrado 1:1 fechado no rosto (testa ao queixo) em 2048x2048.
+        Future<File> _processarNativoRapido(String sourcePath) async {
+                final String tempCompressedPath =
+                    '${sourcePath}_tmp_${DateTime.now().millisecondsSinceEpoch}.jpg';
+                final String finalOutPath =
+                    '${sourcePath}_ds2048_${DateTime.now().millisecondsSinceEpoch}.jpg';
+
+                try {
+                        final XFile? compressed = await FlutterImageCompress.compressAndGetFile(
+                                sourcePath,
+                                tempCompressedPath,
+                                minWidth: 2200,
+                                minHeight: 2200,
+                                quality: 96,
+                                format: CompressFormat.jpeg,
+                                keepExif: false,
+                        );
+
+                        final String pathParaRecorte = compressed?.path ?? sourcePath;
+
+                        final String? croppedPath = await compute(
+                                _recortarCentroQuadradoEmIsolate,
+                                _CenterSquareParams(
+                                        sourcePath: pathParaRecorte,
+                                        outPath: finalOutPath,
+                                        targetSize: _targetSize,
+                                        cropFactor: 0.86,
+                                ),
+                        );
+
+                        if (croppedPath != null) {
+                                return File(croppedPath);
+                        }
+                        if (compressed != null) {
+                                return File(compressed.path);
+                        }
+                } catch (e) {
+                        debugPrint("Erro no recorte quadrado rapido: $e");
+                }
+
+                return File(sourcePath);
+        }
+
+        Future<void> _captureDirectFast() async {
                 if (_controller == null ||
                     !_controller!.value.isInitialized ||
                     _isCapturing) {
@@ -355,45 +355,17 @@ class _CaptureScreenState extends State<CaptureScreen> {
                         _ocultandoCameraParaAnalise = true;
                 });
 
-                bool navegouParaAnalise = false;
-
                 try {
-                        final RenderBox? box =
-                        _previewKey.currentContext?.findRenderObject() as RenderBox?;
-                        final double previewW = (box != null && box.hasSize)
-                            ? box.size.width
-                            : MediaQuery.of(context).size.width;
-                        final double previewH = (box != null && box.hasSize)
-                            ? box.size.height
-                            : MediaQuery.of(context).size.height;
-
-                        final bool isFront = _cameras != null &&
-                            _selectedCameraIndex < _cameras!.length &&
-                            _cameras![_selectedCameraIndex].lensDirection ==
-                                CameraLensDirection.front;
-
                         final XFile picture = await _controller!.takePicture();
-                        final String outPath =
-                            '${picture.path}_oval_${DateTime.now().millisecondsSinceEpoch}.jpg';
 
-                        final String? croppedPath = await compute(
-                                _processarGuiaOvalEmIsolate,
-                                _OvalCropIsolateParams(
-                                        sourcePath: picture.path,
-                                        outPath: outPath,
-                                        previewW: previewW,
-                                        previewH: previewH,
-                                        ovalCenterXFrac: _ovalCenterXFrac,
-                                        ovalCenterYFrac: _ovalCenterYFrac,
-                                        ovalRadiusXFrac: _ovalRadiusXFrac,
-                                        ovalRadiusYFrac: _ovalRadiusYFrac,
-                                        isFrontCamera: isFront,
-                                        targetSize: _targetSize,
-                                ),
-                        );
+                        if (_flashLigado) {
+                                try {
+                                        await _controller!.setFlashMode(FlashMode.off);
+                                        _flashLigado = false;
+                                } catch (_) {}
+                        }
 
-                        final File imagemFinal =
-                        (croppedPath != null) ? File(croppedPath) : File(picture.path);
+                        final File imagemFinal = await _processarNativoRapido(picture.path);
 
                         if (!await imagemFinal.exists() || await imagemFinal.length() == 0) {
                                 if (!mounted) return;
@@ -403,7 +375,7 @@ class _CaptureScreenState extends State<CaptureScreen> {
                                 });
                                 ScaffoldMessenger.of(context).showSnackBar(
                                         const SnackBar(
-                                                content: Text("Falha ao processar a foto na guia oval."),
+                                                content: Text("Falha ao processar a foto capturada."),
                                                 backgroundColor: Colors.redAccent,
                                         ),
                                 );
@@ -411,12 +383,10 @@ class _CaptureScreenState extends State<CaptureScreen> {
                         }
 
                         if (!mounted) return;
-                        navegouParaAnalise = true;
                         await _avancarParaAnalise(imagemFinal);
                 } catch (e) {
                         debugPrint("Erro ao capturar imagem: $e");
-                } finally {
-                        if (mounted && !navegouParaAnalise) {
+                        if (mounted) {
                                 setState(() {
                                         _isCapturing = false;
                                         _ocultandoCameraParaAnalise = false;
@@ -432,20 +402,30 @@ class _CaptureScreenState extends State<CaptureScreen> {
 
                 if (pickedFile != null) {
                         setState(() => _isCapturing = true);
-                        bool navegouParaAnalise = false;
                         try {
                                 final File originalFile = File(pickedFile.path);
 
                                 if (!mounted) return;
                                 final File? fotoAjustada =
                                 await _abrirAjusteComMoldura(context, originalFile);
-                                if (fotoAjustada == null || !mounted) return;
+                                if (fotoAjustada == null || !mounted) {
+                                        if (mounted) {
+                                                setState(() {
+                                                        _isCapturing = false;
+                                                        _ocultandoCameraParaAnalise = false;
+                                                });
+                                        }
+                                        return;
+                                }
 
                                 setState(() => _ocultandoCameraParaAnalise = true);
 
                                 if (!await fotoAjustada.exists() || await fotoAjustada.length() == 0) {
                                         if (!mounted) return;
-                                        setState(() => _ocultandoCameraParaAnalise = false);
+                                        setState(() {
+                                                _isCapturing = false;
+                                                _ocultandoCameraParaAnalise = false;
+                                        });
                                         ScaffoldMessenger.of(context).showSnackBar(
                                                 const SnackBar(
                                                         content: Text("Falha ao ler a imagem ajustada."),
@@ -456,10 +436,10 @@ class _CaptureScreenState extends State<CaptureScreen> {
                                 }
 
                                 if (!mounted) return;
-                                navegouParaAnalise = true;
                                 await _avancarParaAnalise(fotoAjustada);
-                        } finally {
-                                if (mounted && !navegouParaAnalise) {
+                        } catch (e) {
+                                debugPrint("Erro ao selecionar da galeria: $e");
+                                if (mounted) {
                                         setState(() {
                                                 _isCapturing = false;
                                                 _ocultandoCameraParaAnalise = false;
@@ -492,11 +472,12 @@ class _CaptureScreenState extends State<CaptureScreen> {
                 );
         }
 
+        /// Empilha /analysis sobre CaptureScreen para que "Tirar outra foto" volte direto para a camera.
         Future<void> _avancarParaAnalise(File imagemFinal) async {
                 final userEmail = _obterEmailUsuarioAtual();
 
                 if (!mounted) return;
-                await Navigator.pushReplacementNamed(
+                await Navigator.pushNamed(
                         context,
                         '/analysis',
                         arguments: {
@@ -504,6 +485,18 @@ class _CaptureScreenState extends State<CaptureScreen> {
                                 'userEmail': userEmail,
                         },
                 );
+
+                if (!mounted) return;
+                setState(() {
+                        _isCapturing = false;
+                        _ocultandoCameraParaAnalise = false;
+                });
+
+                if (_controller == null || !_controller!.value.isInitialized) {
+                        await _initializeCamera(_selectedCameraIndex);
+                } else {
+                        await _aplicarZoom(_currentZoom);
+                }
         }
 
         String _obterEmailUsuarioAtual() {
@@ -522,32 +515,43 @@ class _CaptureScreenState extends State<CaptureScreen> {
                         );
                 }
 
+                final bool isFront = _cameras != null &&
+                    _selectedCameraIndex < _cameras!.length &&
+                    _cameras![_selectedCameraIndex].lensDirection ==
+                        CameraLensDirection.front;
+
                 return Scaffold(
                         backgroundColor: Colors.black,
                         body: Stack(
-                                key: _previewKey,
                                 children: [
-                                        Positioned.fill(
-                                                child: Visibility(
-                                                        visible: !_ocultandoCameraParaAnalise,
-                                                        maintainState: true,
-                                                        maintainAnimation: true,
-                                                        child: CameraPreview(_controller!),
-                                                ),
-                                        ),
-                                        if (!_ocultandoCameraParaAnalise)
-                                                Positioned.fill(
-                                                        child: IgnorePointer(
-                                                                child: CustomPaint(
-                                                                        painter: _GuiaOvalRostoPainter(
-                                                                                centerXFrac: _ovalCenterXFrac,
-                                                                                centerYFrac: _ovalCenterYFrac,
-                                                                                radiusXFrac: _ovalRadiusXFrac,
-                                                                                radiusYFrac: _ovalRadiusYFrac,
+                                        Center(
+                                                child: AspectRatio(
+                                                        aspectRatio: 1 / 1,
+                                                        child: Container(
+                                                                decoration: BoxDecoration(
+                                                                        border: Border.all(
+                                                                                color: Colors.amberAccent.withOpacity(0.85),
+                                                                                width: 2,
+                                                                        ),
+                                                                ),
+                                                                child: ClipRect(
+                                                                        child: Visibility(
+                                                                                visible: !_ocultandoCameraParaAnalise,
+                                                                                maintainState: true,
+                                                                                maintainAnimation: true,
+                                                                                child: FittedBox(
+                                                                                        fit: BoxFit.cover,
+                                                                                        child: SizedBox(
+                                                                                                width: _controller!.value.previewSize?.height ?? 1000,
+                                                                                                height: _controller!.value.previewSize?.width ?? 1000,
+                                                                                                child: CameraPreview(_controller!),
+                                                                                        ),
+                                                                                ),
                                                                         ),
                                                                 ),
                                                         ),
                                                 ),
+                                        ),
                                         if (_ocultandoCameraParaAnalise)
                                                 const Positioned.fill(
                                                         child: ColoredBox(
@@ -591,36 +595,56 @@ class _CaptureScreenState extends State<CaptureScreen> {
                                                                                                         fontWeight: FontWeight.bold,
                                                                                                 ),
                                                                                         ),
-                                                                                        IconButton(
-                                                                                                icon: const Icon(Icons.help_outline, color: Colors.white),
-                                                                                                tooltip: 'Dicas de Captura',
-                                                                                                onPressed: () => _exibirInstrucoesCapturaSeNecessario(
-                                                                                                        context,
-                                                                                                        forcarExibicao: true,
-                                                                                                ),
+                                                                                        Row(
+                                                                                                mainAxisSize: MainAxisSize.min,
+                                                                                                children: [
+                                                                                                        if (!isFront)
+                                                                                                                IconButton(
+                                                                                                                        icon: Icon(
+                                                                                                                                _flashLigado ? Icons.flash_on : Icons.flash_off,
+                                                                                                                                color: _flashLigado
+                                                                                                                                    ? Colors.amberAccent
+                                                                                                                                    : Colors.white70,
+                                                                                                                        ),
+                                                                                                                        tooltip: _flashLigado
+                                                                                                                            ? 'Desligar Flash'
+                                                                                                                            : 'Ligar Flash',
+                                                                                                                        onPressed: _isCapturing ? null : _alternarFlash,
+                                                                                                                ),
+                                                                                                        IconButton(
+                                                                                                                icon: const Icon(Icons.help_outline,
+                                                                                                                    color: Colors.white),
+                                                                                                                tooltip: 'Dicas de Captura',
+                                                                                                                onPressed: () =>
+                                                                                                                    _exibirInstrucoesCapturaSeNecessario(
+                                                                                                                            context,
+                                                                                                                            forcarExibicao: true,
+                                                                                                                    ),
+                                                                                                        ),
+                                                                                                ],
                                                                                         ),
                                                                                 ],
                                                                         ),
                                                                 ),
-                                                                const SizedBox(height: 8),
+                                                                const SizedBox(height: 6),
                                                                 Container(
                                                                         padding:
                                                                         const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
                                                                         decoration: BoxDecoration(
-                                                                                color: Colors.black.withOpacity(0.68),
+                                                                                color: Colors.black.withOpacity(0.72),
                                                                                 borderRadius: BorderRadius.circular(20),
                                                                         ),
                                                                         child: const Row(
                                                                                 mainAxisSize: MainAxisSize.min,
                                                                                 children: [
                                                                                         Icon(
-                                                                                                Icons.face_retouching_natural,
+                                                                                                Icons.crop_square_rounded,
                                                                                                 color: Colors.amberAccent,
                                                                                                 size: 17,
                                                                                         ),
                                                                                         SizedBox(width: 7),
                                                                                         Text(
-                                                                                                'Encaixe da testa ao queixo na oval • 40–60 cm',
+                                                                                                'Preencha o quadro da testa ao queixo',
                                                                                                 style: TextStyle(
                                                                                                         color: Colors.white,
                                                                                                         fontSize: 12.5,
@@ -634,14 +658,14 @@ class _CaptureScreenState extends State<CaptureScreen> {
                                                                 Row(
                                                                         mainAxisAlignment: MainAxisAlignment.center,
                                                                         children: [
-                                                                                for (final z in [1.0, 1.5, 2.0])
+                                                                                for (final z in [1.5, 2.0])
                                                                                         Padding(
-                                                                                                padding: const EdgeInsets.symmetric(horizontal: 4),
+                                                                                                padding: const EdgeInsets.symmetric(horizontal: 6),
                                                                                                 child: ChoiceChip(
                                                                                                         label: Text(
                                                                                                                 '${z.toStringAsFixed(1)}x',
                                                                                                                 style: TextStyle(
-                                                                                                                        fontSize: 11.5,
+                                                                                                                        fontSize: 12.5,
                                                                                                                         fontWeight: FontWeight.bold,
                                                                                                                         color: (_currentZoom - z).abs() < 0.15
                                                                                                                             ? Colors.black
@@ -650,8 +674,9 @@ class _CaptureScreenState extends State<CaptureScreen> {
                                                                                                         ),
                                                                                                         selected: (_currentZoom - z).abs() < 0.15,
                                                                                                         selectedColor: Colors.amberAccent,
-                                                                                                        backgroundColor: Colors.black.withOpacity(0.55),
-                                                                                                        onSelected: _isCapturing ? null : (_) => _aplicarZoom(z),
+                                                                                                        backgroundColor: Colors.black.withOpacity(0.65),
+                                                                                                        onSelected:
+                                                                                                        _isCapturing ? null : (_) => _aplicarZoom(z),
                                                                                                 ),
                                                                                         ),
                                                                         ],
@@ -675,7 +700,7 @@ class _CaptureScreenState extends State<CaptureScreen> {
                                                                 _isCapturing
                                                                     ? const CircularProgressIndicator(color: Colors.white)
                                                                     : GestureDetector(
-                                                                        onTap: _captureDirectOval,
+                                                                        onTap: _captureDirectFast,
                                                                         child: Container(
                                                                                 height: 75,
                                                                                 width: 75,
@@ -710,52 +735,6 @@ class _CaptureScreenState extends State<CaptureScreen> {
                                 ],
                         ),
                 );
-        }
-}
-
-class _GuiaOvalRostoPainter extends CustomPainter {
-        final double centerXFrac;
-        final double centerYFrac;
-        final double radiusXFrac;
-        final double radiusYFrac;
-
-        const _GuiaOvalRostoPainter({
-                required this.centerXFrac,
-                required this.centerYFrac,
-                required this.radiusXFrac,
-                required this.radiusYFrac,
-        });
-
-        @override
-        void paint(Canvas canvas, Size size) {
-                final Rect ovalRect = Rect.fromCenter(
-                        center: Offset(size.width * centerXFrac, size.height * centerYFrac),
-                        width: size.width * radiusXFrac * 2,
-                        height: size.height * radiusYFrac * 2,
-                );
-
-                final Path telaToda = Path()..addRect(Rect.fromLTWH(0, 0, size.width, size.height));
-                final Path ovalPath = Path()..addOval(ovalRect);
-                final Path mascaraExterna = Path.combine(PathOperation.difference, telaToda, ovalPath);
-
-                final Paint overlayPaint = Paint()
-                        ..color = Colors.black.withOpacity(0.42)
-                        ..style = PaintingStyle.fill;
-                canvas.drawPath(mascaraExterna, overlayPaint);
-
-                final Paint bordaPaint = Paint()
-                        ..color = Colors.amberAccent
-                        ..style = PaintingStyle.stroke
-                        ..strokeWidth = 2.5;
-                canvas.drawOval(ovalRect, bordaPaint);
-        }
-
-        @override
-        bool shouldRepaint(covariant _GuiaOvalRostoPainter oldDelegate) {
-                return oldDelegate.centerXFrac != centerXFrac ||
-                    oldDelegate.centerYFrac != centerYFrac ||
-                    oldDelegate.radiusXFrac != radiusXFrac ||
-                    oldDelegate.radiusYFrac != radiusYFrac;
         }
 }
 
@@ -856,7 +835,7 @@ class _TelaAjusteMolduraCapturaState extends State<_TelaAjusteMolduraCaptura> {
                                                 const Padding(
                                                         padding: EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                                                         child: Text(
-                                                                'Arraste ou use pinça com o dedo para posicionar olhos, testa ou sorriso dentro da moldura.',
+                                                                'Arraste ou use pinça com o dedo para posicionar o rosto da testa ao queixo dentro da moldura.',
                                                                 textAlign: TextAlign.center,
                                                                 style: TextStyle(
                                                                         color: Colors.white70,
