@@ -78,8 +78,8 @@ ESCALA_BL_REFERENCIA = {
 
 # ==============================================================================
 # CONFIGURACAO 100% ISOLADA POR COR (BL1, BL2, BL3, BL4)
-# - Geometria nota 9 (DS-282) travada com seed 682198 em todas as escalas.
-# - Cada cor ajusta apenas a tonalidade Vita Bleachguide e brilho natural.
+# - Base exata da anatomia nota 9 (DS-282) com seed 682198.
+# - Realismo clinico: translucidez incisal, textura de esmalte e sombra interdental.
 # ==============================================================================
 CONFIG_POR_COR = {
     'bl1': {
@@ -87,7 +87,7 @@ CONFIG_POR_COR = {
         'prompt': (
             "Keep exact face, glasses, lips, and skin unchanged. "
             "Eliminate all gaps and dark spaces between upper front teeth, tightly closed interdental contacts, harmonious slightly longer upper incisor veneer proportions (+1mm incisal length) and normal smile opening. "
-            "Bright porcelain veneers in shade BL1 (0M1) with natural glossy enamel shine on upper and lower visible teeth."
+            "Photorealistic porcelain veneers in luminous porcelain white shade BL1 (0M1) on all visible teeth, natural incisal translucency, realistic enamel surface texture, subtle interdental shading, and natural enamel shine."
         ),
     },
     'bl2': {
@@ -95,7 +95,7 @@ CONFIG_POR_COR = {
         'prompt': (
             "Keep exact face, glasses, lips, and skin unchanged. "
             "Eliminate all gaps and dark spaces between upper front teeth, tightly closed interdental contacts, harmonious slightly longer upper incisor veneer proportions (+1mm incisal length) and normal smile opening. "
-            "Bright white porcelain veneers in shade BL2 (0M2) with natural glossy enamel shine on upper and lower visible teeth."
+            "Photorealistic porcelain veneers in bright porcelain white shade BL2 (0M2) on all visible teeth, natural incisal translucency, realistic enamel surface texture, subtle interdental shading, and natural enamel shine."
         ),
     },
     'bl3': {
@@ -103,7 +103,7 @@ CONFIG_POR_COR = {
         'prompt': (
             "Keep exact face, glasses, lips, and skin unchanged. "
             "Eliminate all gaps and dark spaces between upper front teeth, tightly closed interdental contacts, harmonious slightly longer upper incisor veneer proportions (+1mm incisal length) and normal smile opening. "
-            "Natural bright porcelain veneers in shade BL3 (1M2) with natural glossy enamel shine on upper and lower visible teeth."
+            "Photorealistic porcelain veneers in natural bright porcelain white shade BL3 (1M2) on all visible teeth, natural incisal translucency, realistic enamel surface texture, subtle interdental shading, and natural enamel shine."
         ),
     },
     'bl4': {
@@ -111,7 +111,7 @@ CONFIG_POR_COR = {
         'prompt': (
             "Keep exact face, glasses, lips, and skin unchanged. "
             "Eliminate all gaps and dark spaces between upper front teeth, tightly closed interdental contacts, harmonious slightly longer upper incisor veneer proportions (+1mm incisal length) and normal smile opening. "
-            "Soft natural ivory porcelain veneers in shade BL4 (3M2) with natural glossy enamel shine on upper and lower visible teeth."
+            "Photorealistic porcelain veneers in soft natural ivory porcelain white shade BL4 (3M2) on all visible teeth, natural incisal translucency, realistic enamel surface texture, subtle interdental shading, and natural enamel shine."
         ),
     },
 }
@@ -217,7 +217,7 @@ def init_db():
 
 init_db()
 
-print("Servidor iniciado com Flux 2 Pro 2MP (BL1 ajustado sem halo labial) + Mercado Pago")
+print("Servidor iniciado com Flux 2 Pro 2MP (Anatomia DS-282 + Realismo clinico de porcelana + Sem halo) + Mercado Pago")
 
 def enviar_email_codigo(destinatario, nome, codigo, assunto="Codigo de Verificacao - Dental Smile"):
     if not RESEND_API_KEY:
