@@ -215,7 +215,7 @@ def init_db():
 
 init_db()
 
-print("Servidor iniciado com Flux 2 Pro 2MP (Anatomia DS-282 + Branco, brilho e realismo sem mascara) + Mercado Pago")
+print("Servidor iniciado com Flux 2 Pro (Entrada PNG 2048x2048 ~4MP -> Saida 2MP $0.08) + Mercado Pago")
 
 def enviar_email_codigo(destinatario, nome, codigo, assunto="Codigo de Verificacao - Dental Smile"):
     if not RESEND_API_KEY:
@@ -1106,17 +1106,19 @@ def process_smile():
         orig_image = ImageOps.exif_transpose(orig_image) or orig_image
 
         rgb_image = orig_image.convert("RGB")
-        img_proc = rgb_image.resize((1424, 1424), Image.Resampling.LANCZOS)
+        img_proc = rgb_image.resize((2048, 2048), Image.Resampling.LANCZOS)
 
         ref_info = ESCALA_BL_REFERENCIA.get(selected_color, ESCALA_BL_REFERENCIA['bl2'])
         print("=" * 60)
-        print(f"[PYTHON REST] Imagem recebida (1424x1424) | Cor: {selected_color.upper()} | Ref: {ref_info['tons']}")
+        print(f"[PYTHON REST] Imagem recebida (2048x2048 - ~4MP) | Cor: {selected_color.upper()} | Ref: {ref_info['tons']}")
         print("=" * 60)
 
-        buffered_orig = io.BytesIO()
-        img_proc.save(buffered_orig, format="JPEG", quality=88)
-        b64_clean = base64.b64encode(buffered_orig.getvalue()).decode('utf-8')
-        original_processed_b64 = b64_clean
+        buffered_orig_jpg = io.BytesIO()
+        img_proc.save(buffered_orig_jpg, format="JPEG", quality=94)
+        original_processed_b64 = base64.b64encode(buffered_orig_jpg.getvalue()).decode('utf-8')
+
+        buffered_replicate_png = io.BytesIO()
+        img_proc.save(buffered_replicate_png, format="PNG", optimize=True)
 
         replicate_token = os.environ.get("REPLICATE_API_TOKEN")
         headers = {
@@ -1124,11 +1126,11 @@ def process_smile():
             "Content-Type": "application/json"
         }
 
-        print("[REPLICATE] Enviando imagem de entrada para o Replicate (Flux 2 Pro 2MP)...")
+        print("[REPLICATE] Enviando imagem PNG ~4MP sem perda para o Replicate (saida 2MP = $0.08)...")
         file_resp = requests.post(
             "https://api.replicate.com/v1/files",
             headers={"Authorization": f"Bearer {replicate_token}"},
-            files={"content": ("image.jpg", buffered_orig.getvalue(), "image/jpeg")},
+            files={"content": ("image.png", buffered_replicate_png.getvalue(), "image/png")},
             timeout=30
         )
         if file_resp.status_code not in [200, 201]:
@@ -1199,7 +1201,7 @@ def process_smile():
         ai_crop_restaurado = ai_image_raw.resize((1424, 1424), Image.Resampling.LANCZOS)
 
         buffered_out = io.BytesIO()
-        ai_crop_restaurado.save(buffered_out, format="JPEG", quality=88)
+        ai_crop_restaurado.save(buffered_out, format="JPEG", quality=92)
         processed_b64 = base64.b64encode(buffered_out.getvalue()).decode('utf-8')
 
         cur.execute("UPDATE usuarios SET creditos = creditos - 1 WHERE api_key = %s OR email = %s RETURNING creditos;", (api_key, api_key))
@@ -1210,7 +1212,7 @@ def process_smile():
         conn.close()
 
         print("=" * 60)
-        print(f"[PYTHON REST] Simulacao 1424x1424 concluida com sucesso (Flux 2 Pro 2MP - {selected_color.upper()} | Seed {seed_usada})!")
+        print(f"[PYTHON REST] Simulacao concluida com sucesso (Entrada 4MP PNG -> Saida Flux 2 Pro 2MP - {selected_color.upper()} | Seed {seed_usada})!")
         print("=" * 60)
 
         return jsonify({
