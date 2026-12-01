@@ -79,7 +79,7 @@ ESCALA_BL_REFERENCIA = {
 # ==============================================================================
 # CONFIGURACAO 100% ISOLADA POR COR (BL1, BL2, BL3, BL4)
 # - Geometria nota 9 (DS-282) travada com seed 682198 em todas as escalas.
-# - Cada cor ajusta apenas intensidade do branco e brilho de porcelana.
+# - Cada cor ajusta apenas a tonalidade Vita Bleachguide e brilho natural.
 # ==============================================================================
 CONFIG_POR_COR = {
     'bl1': {
@@ -87,7 +87,7 @@ CONFIG_POR_COR = {
         'prompt': (
             "Keep exact face, glasses, lips, and skin unchanged. "
             "Eliminate all gaps and dark spaces between upper front teeth, tightly closed interdental contacts, harmonious slightly longer upper incisor veneer proportions (+1mm incisal length) and normal smile opening. "
-            "Vivid snow-white porcelain veneers in ultra-bright shade BL1 (0M1) with high-gloss wet enamel shine on all upper and lower visible teeth."
+            "Bright porcelain veneers in shade BL1 (0M1) with natural glossy enamel shine on upper and lower visible teeth."
         ),
     },
     'bl2': {
@@ -95,7 +95,7 @@ CONFIG_POR_COR = {
         'prompt': (
             "Keep exact face, glasses, lips, and skin unchanged. "
             "Eliminate all gaps and dark spaces between upper front teeth, tightly closed interdental contacts, harmonious slightly longer upper incisor veneer proportions (+1mm incisal length) and normal smile opening. "
-            "Bright white porcelain veneers in shade BL2 (0M2) with glossy natural enamel shine on all upper and lower visible teeth."
+            "Bright white porcelain veneers in shade BL2 (0M2) with natural glossy enamel shine on upper and lower visible teeth."
         ),
     },
     'bl3': {
@@ -103,7 +103,7 @@ CONFIG_POR_COR = {
         'prompt': (
             "Keep exact face, glasses, lips, and skin unchanged. "
             "Eliminate all gaps and dark spaces between upper front teeth, tightly closed interdental contacts, harmonious slightly longer upper incisor veneer proportions (+1mm incisal length) and normal smile opening. "
-            "Natural bright porcelain veneers in shade BL3 (1M2) with glossy natural enamel shine on all upper and lower visible teeth."
+            "Natural bright porcelain veneers in shade BL3 (1M2) with natural glossy enamel shine on upper and lower visible teeth."
         ),
     },
     'bl4': {
@@ -111,7 +111,7 @@ CONFIG_POR_COR = {
         'prompt': (
             "Keep exact face, glasses, lips, and skin unchanged. "
             "Eliminate all gaps and dark spaces between upper front teeth, tightly closed interdental contacts, harmonious slightly longer upper incisor veneer proportions (+1mm incisal length) and normal smile opening. "
-            "Soft natural ivory porcelain veneers in shade BL4 (3M2) with glossy natural enamel shine on all upper and lower visible teeth."
+            "Soft natural ivory porcelain veneers in shade BL4 (3M2) with natural glossy enamel shine on upper and lower visible teeth."
         ),
     },
 }
@@ -217,7 +217,7 @@ def init_db():
 
 init_db()
 
-print("Servidor iniciado com Flux 2 Pro 2MP (Anatomia DS-282 replicada BL1-BL4 + Branco/Brilho reforcados) + Mercado Pago")
+print("Servidor iniciado com Flux 2 Pro 2MP (BL1 ajustado sem halo labial) + Mercado Pago")
 
 def enviar_email_codigo(destinatario, nome, codigo, assunto="Codigo de Verificacao - Dental Smile"):
     if not RESEND_API_KEY:
@@ -348,9 +348,8 @@ def obter_config_cor(selected_color):
 
 def aplicar_mascara_boca_preservando_rosto(orig_rgb, ai_rgb):
     """
-    Detecta exatamente onde os dentes mudaram entre a imagem original e a gerada,
-    expande suavemente apenas para os labios e preserva 100% da pele, barba,
-    poros, oculos e fundo da foto original.
+    Mescla apenas a regiao dos dentes/sorriso mantendo pele, labios externos,
+    barba, poros, oculos e fundo da foto original sem halo claro.
     """
     h, w, _ = orig_rgb.shape
 
@@ -361,30 +360,30 @@ def aplicar_mascara_boca_preservando_rosto(orig_rgb, ai_rgb):
     roi_mask = np.zeros((h, w), dtype=np.uint8)
     cv2.ellipse(
         roi_mask,
-        (int(w * 0.50), int(h * 0.68)),
-        (int(w * 0.24), int(h * 0.14)),
+        (int(w * 0.50), int(h * 0.67)),
+        (int(w * 0.19), int(h * 0.10)),
         0, 0, 360, 255, -1
     )
 
     diff_boca = (diff * (roi_mask / 255.0)).astype(np.uint8)
-    _, thresh = cv2.threshold(diff_boca, 18, 255, cv2.THRESH_BINARY)
+    _, thresh = cv2.threshold(diff_boca, 32, 255, cv2.THRESH_BINARY)
 
-    kernel_close = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (35, 25))
+    kernel_close = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (25, 19))
     mask_dentes = cv2.morphologyEx(thresh, cv2.MORPH_CLOSE, kernel_close)
 
-    if cv2.countNonZero(mask_dentes) < 1500:
+    if cv2.countNonZero(mask_dentes) < 1200:
         mask_dentes = np.zeros((h, w), dtype=np.uint8)
         cv2.ellipse(
             mask_dentes,
-            (int(w * 0.50), int(h * 0.68)),
-            (int(w * 0.16), int(h * 0.08)),
+            (int(w * 0.50), int(h * 0.67)),
+            (int(w * 0.14), int(h * 0.065)),
             0, 0, 360, 255, -1
         )
     else:
-        kernel_dilate = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (29, 21))
+        kernel_dilate = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (15, 13))
         mask_dentes = cv2.dilate(mask_dentes, kernel_dilate, iterations=1)
 
-    alpha = cv2.GaussianBlur(mask_dentes.astype(np.float32) / 255.0, (41, 41), 0)
+    alpha = cv2.GaussianBlur(mask_dentes.astype(np.float32) / 255.0, (21, 21), 0)
     alpha_3c = np.repeat(alpha[:, :, np.newaxis], 3, axis=2)
 
     combinada = (ai_rgb.astype(np.float32) * alpha_3c + orig_rgb.astype(np.float32) * (1.0 - alpha_3c))
