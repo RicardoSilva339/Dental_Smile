@@ -76,8 +76,8 @@ ESCALA_BL_REFERENCIA = {
 
 # ==============================================================================
 # CONFIGURACAO 100% ISOLADA POR COR (BL1, BL2, BL3, BL4)
-# - Base estrutural e optica validada nos testes DS-294/DS-295/DS-296
-# - BL1 com branco mais claro/limpo (~10-15% mais claro) e BL2-BL4 escalonados
+# - BL2 ajustado para clareamento/presenca visiveis sem estourar barba
+# - BL3 ajustado para alinhamento reto, diastemas fechados e tom luminoso
 # ==============================================================================
 CONFIG_POR_COR = {
     'bl1': {
@@ -91,16 +91,16 @@ CONFIG_POR_COR = {
     'bl2': {
         'seed': 682198,
         'prompt': (
-            "Closed diastemas and interdental gaps with tight contact points, larger fuller front teeth with strong natural presence. "
-            "Bright natural BL2 (0M2 / 1M1) tooth shade, natural enamel depth, incisal translucency, subtle opalescence, lifelike gloss, realistic light reflection, biomimetic dentistry, photorealistic dental photography. "
+            "Closed diastemas and interdental gaps with tight contact points, fuller well-aligned front teeth with clear visible whitening. "
+            "Bright clean BL2 (0M2 / 1M1) tooth shade, natural enamel depth, incisal translucency, subtle opalescence, lifelike gloss, realistic light reflection, biomimetic dentistry, photorealistic dental photography. "
             "Preserved original face, glasses, lips, and balanced natural skin lighting."
         ),
     },
     'bl3': {
         'seed': 682198,
         'prompt': (
-            "Closed diastemas and interdental gaps with tight contact points, larger fuller front teeth with strong natural presence. "
-            "Balanced BL3 (1M2 / 2M1) tooth shade, natural enamel depth, incisal translucency, subtle opalescence, lifelike gloss, realistic light reflection, biomimetic dentistry, photorealistic dental photography. "
+            "Closed diastemas and straight aligned front teeth with even spacing, fuller teeth with balanced natural presence. "
+            "Clear bright BL3 (1M2 / 2M1) tooth shade, natural enamel depth, incisal translucency, subtle opalescence, lifelike gloss, realistic light reflection, biomimetic dentistry, photorealistic dental photography. "
             "Preserved original face, glasses, lips, and balanced natural skin lighting."
         ),
     },
