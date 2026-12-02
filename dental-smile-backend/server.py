@@ -76,38 +76,40 @@ ESCALA_BL_REFERENCIA = {
 
 # ==============================================================================
 # CONFIGURACAO 100% ISOLADA POR COR (BL1, BL2, BL3, BL4)
+# - Descricao positiva (adequada ao Flux 2 Pro)
+# - Foco em dentes presentes e fechamento de frestas com esmalte natural
 # ==============================================================================
 CONFIG_POR_COR = {
     'bl1': {
         'seed': 682198,
         'prompt': (
-            "Keep exact face, glasses, lips, and skin unchanged without over-brightening skin or glare. "
-            "Close gaps and dark spaces between front teeth cleanly, keep natural tooth length and harmonious proportions without distortion. "
-            "Apply bright white porcelain veneer appearance in shade BL1 (0M1) evenly across visible teeth with natural enamel sheen and realistic texture."
+            "Closed interdental spaces and even contact points across front teeth, slightly fuller and well-proportioned teeth balanced with the gumline and facial features. "
+            "Bright BL1 (0M1) tooth shade with natural enamel translucency, subtle surface micro-texture, and realistic tooth gloss. "
+            "Preserved original face, glasses, lips, and balanced natural skin lighting."
         ),
     },
     'bl2': {
         'seed': 682198,
         'prompt': (
-            "Keep exact face, glasses, lips, and natural skin lighting unchanged without over-brightening skin or adding excess glare. "
-            "Close gaps and dark spaces between upper and lower front teeth cleanly, align teeth smoothly, and keep natural tooth proportions and gumline without distortion. "
-            "Transform all visible teeth to a clean, uniform bright white shade BL2 (0M2 / 1M1), removing yellow tint and dark spots, with a subtle natural porcelain sheen."
+            "Closed interdental spaces and smooth alignment across upper and lower front teeth, slightly fuller and well-proportioned teeth balanced with the gumline and facial features. "
+            "Clean bright BL2 (0M2 / 1M1) tooth shade with natural enamel translucency, subtle surface micro-texture, and realistic tooth gloss. "
+            "Preserved original face, glasses, lips, and balanced natural skin lighting."
         ),
     },
     'bl3': {
         'seed': 682198,
         'prompt': (
-            "Keep exact face, glasses, lips, and natural skin lighting unchanged without over-brightening skin or adding excess glare. "
-            "Close gaps and dark spaces between front teeth cleanly and keep natural tooth proportions without distortion. "
-            "Apply a balanced natural bright white shade BL3 (1M2 / 2M1) evenly across visible teeth with realistic enamel texture and soft sheen."
+            "Closed interdental spaces and harmonious tooth proportions balanced with the gumline and facial features. "
+            "Balanced bright BL3 (1M2 / 2M1) tooth shade with natural enamel translucency, subtle surface micro-texture, and realistic tooth gloss. "
+            "Preserved original face, glasses, lips, and balanced natural skin lighting."
         ),
     },
     'bl4': {
         'seed': 682198,
         'prompt': (
-            "Keep exact face, glasses, lips, and natural skin lighting unchanged without over-brightening skin or adding excess glare. "
-            "Close gaps and dark spaces between front teeth cleanly and keep natural tooth proportions without distortion. "
-            "Apply a soft natural ivory tooth shade BL4 (3M2 / 3R1.5) evenly across visible teeth with natural enamel shine and realistic texture."
+            "Closed interdental spaces and harmonious tooth proportions balanced with the gumline and facial features. "
+            "Soft natural ivory BL4 (3M2 / 3R1.5) tooth shade with natural enamel translucency, subtle surface micro-texture, and realistic tooth gloss. "
+            "Preserved original face, glasses, lips, and balanced natural skin lighting."
         ),
     },
 }
@@ -213,7 +215,7 @@ def init_db():
 
 init_db()
 
-print("Servidor iniciado com Flux 2 Pro (Entrada 2048x2048 ~4MP -> Saida 2MP $0.08) + Mercado Pago")
+print("Servidor iniciado com Flux 2 Pro (Entrada 1424x1424 ~2MP -> Saida 2MP ~$0.08) + Mercado Pago")
 
 def enviar_email_codigo(destinatario, nome, codigo, assunto="Codigo de Verificacao - Dental Smile"):
     if not RESEND_API_KEY:
@@ -1105,11 +1107,11 @@ def process_smile():
         orig_image = ImageOps.exif_transpose(orig_image) or orig_image
 
         rgb_image = orig_image.convert("RGB")
-        img_proc = rgb_image.resize((2048, 2048), Image.Resampling.LANCZOS)
+        img_proc = rgb_image.resize((1424, 1424), Image.Resampling.LANCZOS)
 
         ref_info = ESCALA_BL_REFERENCIA.get(selected_color, ESCALA_BL_REFERENCIA['bl2'])
         print("=" * 60)
-        print(f"[PYTHON REST] Imagem recebida (2048x2048 - ~4MP) | Cor: {selected_color.upper()} | Ref: {ref_info['tons']}")
+        print(f"[PYTHON REST] Imagem recebida (1424x1424 - ~2MP) | Cor: {selected_color.upper()} | Ref: {ref_info['tons']}")
         print("=" * 60)
 
         buffered_orig_jpg = io.BytesIO()
@@ -1126,7 +1128,7 @@ def process_smile():
         }
 
         t_upload = time.time()
-        print("[REPLICATE] Enviando imagem 2048x2048 (~4MP, q96) para o Replicate (saida 2MP = $0.08)...")
+        print("[REPLICATE] Enviando imagem 1424x1424 (~2MP, q96) para o Replicate (saida 2MP ~$0.08)...")
         file_resp = requests.post(
             "https://api.replicate.com/v1/files",
             headers={"Authorization": f"Bearer {replicate_token}"},
@@ -1216,7 +1218,7 @@ def process_smile():
         conn.close()
 
         print("=" * 60)
-        print(f"[PYTHON REST] Simulacao concluida com sucesso (Entrada 4MP -> Saida Flux 2 Pro 2MP - {selected_color.upper()} | Seed {seed_usada})!")
+        print(f"[PYTHON REST] Simulacao concluida com sucesso (Entrada 2MP -> Saida Flux 2 Pro 2MP - {selected_color.upper()} | Seed {seed_usada})!")
         print("=" * 60)
 
         return jsonify({
