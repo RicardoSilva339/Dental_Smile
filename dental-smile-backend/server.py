@@ -76,39 +76,39 @@ ESCALA_BL_REFERENCIA = {
 
 # ==============================================================================
 # CONFIGURACAO 100% ISOLADA POR COR (BL1, BL2, BL3, BL4)
-# - BL1 e BL3: fechamento completo de diastemas, dentes maiores/mais presentes
-#   e realismo optico/biomimetico com as respectivas tonalidades de cor
+# - Base estrutural e optica validada nos testes DS-294/DS-295/DS-296
+# - BL1 com branco mais claro/limpo (~10-15% mais claro) e BL2-BL4 escalonados
 # ==============================================================================
 CONFIG_POR_COR = {
     'bl1': {
         'seed': 682198,
         'prompt': (
-            "Completely closed diastemas and interdental gaps with tight contact points, larger fuller front teeth with strong natural presence. "
-            "Clear bright white BL1 (0M1) tooth shade, natural enamel depth, incisal translucency, subtle opalescence, lifelike gloss, realistic light reflection, biomimetic dentistry, photorealistic dental photography. "
+            "Closed diastemas and interdental gaps with tight contact points, larger fuller front teeth with strong natural presence. "
+            "Extra bright clean white BL1 (0M1) tooth shade across upper and lower teeth, natural enamel depth, incisal translucency, subtle opalescence, lifelike gloss, realistic light reflection, biomimetic dentistry, photorealistic dental photography. "
             "Preserved original face, glasses, lips, and balanced natural skin lighting."
         ),
     },
     'bl2': {
         'seed': 682198,
         'prompt': (
-            "Closed interdental spaces and smooth alignment across upper and lower front teeth, slightly fuller and well-proportioned teeth balanced with the gumline and facial features. "
-            "Clean bright BL2 (0M2 / 1M1) tooth shade with natural enamel translucency, subtle surface micro-texture, and realistic tooth gloss. "
+            "Closed diastemas and interdental gaps with tight contact points, larger fuller front teeth with strong natural presence. "
+            "Bright natural BL2 (0M2 / 1M1) tooth shade, natural enamel depth, incisal translucency, subtle opalescence, lifelike gloss, realistic light reflection, biomimetic dentistry, photorealistic dental photography. "
             "Preserved original face, glasses, lips, and balanced natural skin lighting."
         ),
     },
     'bl3': {
         'seed': 682198,
         'prompt': (
-            "Completely closed diastemas and interdental gaps with tight contact points, larger fuller front teeth with strong natural presence. "
-            "BL3 (1M2 / 2M1) tooth shade, natural enamel depth, incisal translucency, subtle opalescence, lifelike gloss, realistic light reflection, biomimetic dentistry, photorealistic dental photography. "
+            "Closed diastemas and interdental gaps with tight contact points, larger fuller front teeth with strong natural presence. "
+            "Balanced BL3 (1M2 / 2M1) tooth shade, natural enamel depth, incisal translucency, subtle opalescence, lifelike gloss, realistic light reflection, biomimetic dentistry, photorealistic dental photography. "
             "Preserved original face, glasses, lips, and balanced natural skin lighting."
         ),
     },
     'bl4': {
         'seed': 682198,
         'prompt': (
-            "Closed interdental spaces and harmonious tooth proportions balanced with the gumline and facial features. "
-            "Soft natural ivory BL4 (3M2 / 3R1.5) tooth shade with natural enamel translucency, subtle surface micro-texture, and realistic tooth gloss. "
+            "Closed diastemas and interdental gaps with tight contact points, larger fuller front teeth with strong natural presence. "
+            "Soft natural ivory BL4 (3M2 / 3R1.5) tooth shade, natural enamel depth, incisal translucency, subtle opalescence, lifelike gloss, realistic light reflection, biomimetic dentistry, photorealistic dental photography. "
             "Preserved original face, glasses, lips, and balanced natural skin lighting."
         ),
     },
