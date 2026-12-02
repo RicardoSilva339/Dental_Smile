@@ -76,14 +76,15 @@ ESCALA_BL_REFERENCIA = {
 
 # ==============================================================================
 # CONFIGURACAO 100% ISOLADA POR COR (BL1, BL2, BL3, BL4)
-# - Refinamento por blocos: Base + Bloco 1 + Teste 2 + Teste 3 + tom BL1 mais branco
+# - BL1 e BL3: fechamento completo de diastemas, dentes maiores/mais presentes
+#   e realismo optico/biomimetico com as respectivas tonalidades de cor
 # ==============================================================================
 CONFIG_POR_COR = {
     'bl1': {
         'seed': 682198,
         'prompt': (
-            "Closed interdental spaces and even contact points across front teeth, slightly fuller and well-proportioned teeth balanced with the gumline and facial features. "
-            "Brighter crisp BL1 (0M1) tooth shade, natural enamel depth, incisal translucency, subtle opalescence, lifelike gloss, realistic light reflection, biomimetic dentistry, photorealistic dental photography. "
+            "Completely closed diastemas and interdental gaps with tight contact points, larger fuller front teeth with strong natural presence. "
+            "Clear bright white BL1 (0M1) tooth shade, natural enamel depth, incisal translucency, subtle opalescence, lifelike gloss, realistic light reflection, biomimetic dentistry, photorealistic dental photography. "
             "Preserved original face, glasses, lips, and balanced natural skin lighting."
         ),
     },
@@ -98,8 +99,8 @@ CONFIG_POR_COR = {
     'bl3': {
         'seed': 682198,
         'prompt': (
-            "Closed interdental spaces and harmonious tooth proportions balanced with the gumline and facial features. "
-            "Balanced bright BL3 (1M2 / 2M1) tooth shade with natural enamel translucency, subtle surface micro-texture, and realistic tooth gloss. "
+            "Completely closed diastemas and interdental gaps with tight contact points, larger fuller front teeth with strong natural presence. "
+            "BL3 (1M2 / 2M1) tooth shade, natural enamel depth, incisal translucency, subtle opalescence, lifelike gloss, realistic light reflection, biomimetic dentistry, photorealistic dental photography. "
             "Preserved original face, glasses, lips, and balanced natural skin lighting."
         ),
     },
