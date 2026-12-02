@@ -76,15 +76,15 @@ ESCALA_BL_REFERENCIA = {
 
 # ==============================================================================
 # CONFIGURACAO 100% ISOLADA POR COR (BL1, BL2, BL3, BL4)
-# - Descricao positiva (adequada ao Flux 2 Pro)
+# - Prompt enxuto e positivo com termos opticos/odontologicos de realismo
 # - Foco em dentes presentes e fechamento de frestas com esmalte natural
 # ==============================================================================
 CONFIG_POR_COR = {
     'bl1': {
         'seed': 682198,
         'prompt': (
-            "Closed interdental spaces and even contact points across front teeth, slightly fuller and well-proportioned teeth balanced with the gumline and facial features. "
-            "Bright BL1 (0M1) tooth shade with natural enamel translucency, subtle surface micro-texture, and realistic tooth gloss. "
+            "Prominent well-formed teeth with closed interdental spaces and even contact points, balanced tooth size and natural smile presence. "
+            "Bright BL1 (0M1) tooth shade with natural enamel depth, incisal translucency, subtle cervical warmth, realistic micro-texture, and authentic light diffusion. "
             "Preserved original face, glasses, lips, and balanced natural skin lighting."
         ),
     },
