@@ -76,15 +76,14 @@ ESCALA_BL_REFERENCIA = {
 
 # ==============================================================================
 # CONFIGURACAO 100% ISOLADA POR COR (BL1, BL2, BL3, BL4)
-# - Prompt enxuto e positivo com termos opticos/odontologicos de realismo
-# - Foco em borda incisal levemente maior sem alterar a margem gengival
+# - Refinamento por blocos: Base estrutural fixa + Bloco 1 (vitalidade optica)
 # ==============================================================================
 CONFIG_POR_COR = {
     'bl1': {
         'seed': 682198,
         'prompt': (
-            "Longer upper central and lateral incisal edges extending slightly downward, closed interdental spaces, preserved natural gumline height, well-defined fuller teeth. "
-            "Bright BL1 (0M1) tooth shade with natural enamel depth, incisal translucency, subtle cervical warmth, realistic micro-texture, and authentic light diffusion. "
+            "Closed interdental spaces and even contact points across front teeth, slightly fuller and well-proportioned teeth balanced with the gumline and facial features. "
+            "BL1 shade, natural enamel depth, incisal translucency, subtle opalescence, lifelike gloss, photorealistic dental photography. "
             "Preserved original face, glasses, lips, and balanced natural skin lighting."
         ),
     },
