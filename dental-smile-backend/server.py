@@ -1133,7 +1133,7 @@ def process_smile():
             "https://api.replicate.com/v1/files",
             headers={"Authorization": f"Bearer {replicate_token}"},
             files={"content": ("image.jpg", buffered_replicate_jpg.getvalue(), "image/jpeg")},
-            timeout=30
+            timeout=20
         )
         if file_resp.status_code not in [200, 201]:
             raise Exception(f"Erro ao enviar imagem para o Replicate: {file_resp.text}")
@@ -1163,7 +1163,7 @@ def process_smile():
             "https://api.replicate.com/v1/models/black-forest-labs/flux-2-pro/predictions",
             json=payload,
             headers=headers,
-            timeout=120
+            timeout=30
         )
 
         if response.status_code not in [200, 201]:
@@ -1176,10 +1176,14 @@ def process_smile():
             raise Exception("URL de rastreio do Replicate nao retornada.")
 
         image_url = None
-        poll_data = {}
-        for _ in range(90):
+        max_espera_segundos = 75
+        for _ in range(37):
+            if (time.time() - t_ia) >= max_espera_segundos:
+                break
             time.sleep(2)
-            poll_resp = requests.get(get_url, headers=headers, timeout=30)
+            poll_resp = requests.get(get_url, headers=headers, timeout=15)
+            if poll_resp.status_code not in [200, 201]:
+                raise Exception(f"Falha ao consultar status no Replicate ({poll_resp.status_code}).")
             poll_data = poll_resp.json()
             status = poll_data.get("status")
 
@@ -1191,14 +1195,19 @@ def process_smile():
                     image_url = output
                 print(f"[REPLICATE] Simulacao Flux 2 Pro 2MP recebida em {time.time() - t_ia:.1f}s!")
                 break
-            elif status == "failed":
-                raise Exception(f"Processamento da IA falhou: {poll_data.get('error')}")
+            elif status in ["failed", "canceled"]:
+                raise Exception(f"Processamento da IA {status}: {poll_data.get('error')}")
 
         if not image_url:
-            raise Exception("Tempo limite excedido aguardando o Replicate.")
+            cur.close()
+            conn.close()
+            return jsonify({
+                "success": False,
+                "error": "A simulacao demorou alem do limite de 75s no servidor de IA. Tente novamente em instantes."
+            }), 504
 
         t_ret = time.time()
-        img_download = requests.get(image_url, timeout=30)
+        img_download = requests.get(image_url, timeout=25)
         if img_download.status_code != 200:
             raise Exception(f"Erro ao baixar imagem gerada: {img_download.status_code}")
 
