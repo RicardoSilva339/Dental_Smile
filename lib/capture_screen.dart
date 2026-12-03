@@ -78,7 +78,7 @@ Future<String?> _recortarCentroQuadradoEmIsolate(_CenterSquareParams params) asy
         }
 }
 
-/// Usado apenas para ajuste manual opcional ao escolher foto da galeria.
+/// Recorta a area ajustada dentro da moldura/mascara em isolate com alta qualidade.
 Future<String?> _processarMolduraEmIsolate(_CropIsolateParams params) async {
         try {
                 final bytes = await File(params.sourcePath).readAsBytes();
@@ -394,26 +394,14 @@ class _CaptureScreenState extends State<CaptureScreen> {
                 final pickedFile = await picker.pickImage(source: ImageSource.gallery);
 
                 if (pickedFile != null) {
-                        setState(() => _isCapturing = true);
+                        setState(() {
+                                _isCapturing = true;
+                                _ocultandoCameraParaAnalise = true;
+                        });
                         try {
                                 final File originalFile = File(pickedFile.path);
 
-                                if (!mounted) return;
-                                final File? fotoAjustada =
-                                await _abrirAjusteComMoldura(context, originalFile);
-                                if (fotoAjustada == null || !mounted) {
-                                        if (mounted) {
-                                                setState(() {
-                                                        _isCapturing = false;
-                                                        _ocultandoCameraParaAnalise = false;
-                                                });
-                                        }
-                                        return;
-                                }
-
-                                setState(() => _ocultandoCameraParaAnalise = true);
-
-                                if (!await fotoAjustada.exists() || await fotoAjustada.length() == 0) {
+                                if (!await originalFile.exists() || await originalFile.length() == 0) {
                                         if (!mounted) return;
                                         setState(() {
                                                 _isCapturing = false;
@@ -421,7 +409,7 @@ class _CaptureScreenState extends State<CaptureScreen> {
                                         });
                                         ScaffoldMessenger.of(context).showSnackBar(
                                                 const SnackBar(
-                                                        content: Text("Falha ao ler a imagem ajustada."),
+                                                        content: Text("Falha ao ler a imagem da galeria."),
                                                         backgroundColor: Colors.redAccent,
                                                 ),
                                         );
@@ -429,7 +417,7 @@ class _CaptureScreenState extends State<CaptureScreen> {
                                 }
 
                                 if (!mounted) return;
-                                await _avancarParaAnalise(fotoAjustada);
+                                await _avancarParaAnalise(originalFile);
                         } catch (e) {
                                 debugPrint("Erro ao selecionar da galeria: $e");
                                 if (mounted) {
@@ -442,7 +430,7 @@ class _CaptureScreenState extends State<CaptureScreen> {
                 }
         }
 
-        Future<File?> _abrirAjusteComMoldura(
+        Future<File?> _abrirVitaBleachGuide(
             BuildContext context,
             File imagemBase,
             ) async {
@@ -450,7 +438,7 @@ class _CaptureScreenState extends State<CaptureScreen> {
                         context,
                         PageRouteBuilder(
                                 pageBuilder: (ctx, animation, secondaryAnimation) =>
-                                    _TelaAjusteMolduraCaptura(
+                                    _VitaBleachGuideScreen(
                                             imageFile: imagemBase,
                                             targetSize: _targetSize,
                                     ),
@@ -465,8 +453,21 @@ class _CaptureScreenState extends State<CaptureScreen> {
                 );
         }
 
-        /// Empilha /analysis sobre CaptureScreen para que "Tirar outra foto" volte direto para a camera.
-        Future<void> _avancarParaAnalise(File imagemFinal) async {
+        /// Passa pela tela do Vita Bleach Guide para ajuste de pinca na mascara
+        /// antes de seguir para /analysis (selecao de BL1, BL2, BL3 e BL4).
+        Future<void> _avancarParaAnalise(File imagemBase) async {
+                final File? imagemAjustada = await _abrirVitaBleachGuide(context, imagemBase);
+
+                if (imagemAjustada == null || !mounted) {
+                        if (mounted) {
+                                setState(() {
+                                        _isCapturing = false;
+                                        _ocultandoCameraParaAnalise = false;
+                                });
+                        }
+                        return;
+                }
+
                 final userEmail = _obterEmailUsuarioAtual();
 
                 if (!mounted) return;
@@ -474,7 +475,7 @@ class _CaptureScreenState extends State<CaptureScreen> {
                         context,
                         '/analysis',
                         arguments: {
-                                'image': imagemFinal.path,
+                                'image': imagemAjustada.path,
                                 'userEmail': userEmail,
                         },
                 );
@@ -731,30 +732,135 @@ class _CaptureScreenState extends State<CaptureScreen> {
         }
 }
 
-class _TelaAjusteMolduraCaptura extends StatefulWidget {
+class _VitaBleachGuideScreen extends StatefulWidget {
         final File imageFile;
         final int targetSize;
 
-        const _TelaAjusteMolduraCaptura({
+        const _VitaBleachGuideScreen({
                 required this.imageFile,
                 required this.targetSize,
         });
 
         @override
-        State<_TelaAjusteMolduraCaptura> createState() =>
-            _TelaAjusteMolduraCapturaState();
+        State<_VitaBleachGuideScreen> createState() => _VitaBleachGuideScreenState();
 }
 
-class _TelaAjusteMolduraCapturaState extends State<_TelaAjusteMolduraCaptura> {
+class _VitaBleachGuideScreenState extends State<_VitaBleachGuideScreen> {
+        static const String _kHideVitaGuideTipKey = 'ocultar_instrucoes_vita_guide';
+
         final TransformationController _transformationController =
         TransformationController();
         final GlobalKey _molduraKey = GlobalKey();
         bool _salvando = false;
 
         @override
+        void initState() {
+                super.initState();
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                        _exibirDicaPincaSeNecessario(forcarExibicao: false);
+                });
+        }
+
+        @override
         void dispose() {
                 _transformationController.dispose();
                 super.dispose();
+        }
+
+        Future<void> _exibirDicaPincaSeNecessario({
+                required bool forcarExibicao,
+        }) async {
+                final boxUser = Hive.box('box_usuario');
+                if (!forcarExibicao) {
+                        final bool ocultar =
+                        (boxUser.get(_kHideVitaGuideTipKey, defaultValue: false) as bool);
+                        if (ocultar || !mounted) return;
+                }
+
+                if (!mounted) return;
+                bool naoMostrar =
+                (boxUser.get(_kHideVitaGuideTipKey, defaultValue: false) as bool);
+
+                await showDialog<void>(
+                        context: context,
+                        barrierDismissible: true,
+                        barrierColor: Colors.black54,
+                        builder: (ctx) {
+                                return StatefulBuilder(
+                                        builder: (dialogCtx, setModalState) {
+                                                return AlertDialog(
+                                                        shape: RoundedRectangleBorder(
+                                                                borderRadius: BorderRadius.circular(16),
+                                                        ),
+                                                        title: const Row(
+                                                                children: [
+                                                                        Icon(Icons.pinch_outlined, color: Color(0xFF5C6BC0)),
+                                                                        SizedBox(width: 8),
+                                                                        Expanded(
+                                                                                child: Text(
+                                                                                        'Vita Bleach Guide',
+                                                                                        style: TextStyle(
+                                                                                                fontSize: 17,
+                                                                                                fontWeight: FontWeight.bold,
+                                                                                        ),
+                                                                                ),
+                                                                        ),
+                                                                ],
+                                                        ),
+                                                        content: Column(
+                                                                mainAxisSize: MainAxisSize.min,
+                                                                crossAxisAlignment: CrossAxisAlignment.start,
+                                                                children: [
+                                                                        const Text(
+                                                                                'Use o gesto de pinça e arraste para encaixar o rosto dentro da máscara, '
+                                                                                    'focando a região central do rosto sem cobrir olhos, bochechas ou boca '
+                                                                                    'e evitando sobras do fundo.',
+                                                                                style: TextStyle(fontSize: 13.5, height: 1.4),
+                                                                        ),
+                                                                        const SizedBox(height: 12),
+                                                                        InkWell(
+                                                                                onTap: () async {
+                                                                                        final novoValor = !naoMostrar;
+                                                                                        setModalState(() => naoMostrar = novoValor);
+                                                                                        await boxUser.put(_kHideVitaGuideTipKey, novoValor);
+                                                                                },
+                                                                                child: Row(
+                                                                                        children: [
+                                                                                                Checkbox(
+                                                                                                        value: naoMostrar,
+                                                                                                        activeColor: const Color(0xFF5C6BC0),
+                                                                                                        visualDensity: VisualDensity.compact,
+                                                                                                        onChanged: (val) async {
+                                                                                                                final novoValor = val ?? false;
+                                                                                                                setModalState(() => naoMostrar = novoValor);
+                                                                                                                await boxUser.put(_kHideVitaGuideTipKey, novoValor);
+                                                                                                        },
+                                                                                                ),
+                                                                                                const Expanded(
+                                                                                                        child: Text(
+                                                                                                                'Não mostrar novamente',
+                                                                                                                style: TextStyle(
+                                                                                                                        fontSize: 12.5,
+                                                                                                                        fontWeight: FontWeight.w600,
+                                                                                                                ),
+                                                                                                        ),
+                                                                                                ),
+                                                                                        ],
+                                                                                ),
+                                                                        ),
+                                                                ],
+                                                        ),
+                                                        actions: [
+                                                                TextButton(
+                                                                        onPressed: () => Navigator.pop(ctx),
+                                                                        child: const Text('Entendi'),
+                                                                ),
+                                                        ],
+                                                );
+                                        },
+                                );
+                        },
+                );
         }
 
         Future<void> _confirmarEnquadramento() async {
@@ -775,7 +881,7 @@ class _TelaAjusteMolduraCapturaState extends State<_TelaAjusteMolduraCaptura> {
                         }
 
                         final outPath =
-                            '${widget.imageFile.path}_moldura_${DateTime.now().millisecondsSinceEpoch}.jpg';
+                            '${widget.imageFile.path}_vita_guia_${DateTime.now().millisecondsSinceEpoch}.jpg';
 
                         final String? resultadoPath = await compute(
                                 _processarMolduraEmIsolate,
@@ -790,13 +896,12 @@ class _TelaAjusteMolduraCapturaState extends State<_TelaAjusteMolduraCaptura> {
                         );
 
                         if (!mounted) return;
-                        if (resultadoPath != null) {
-                                Navigator.pop(context, File(resultadoPath));
-                        } else {
-                                Navigator.pop(context, widget.imageFile);
-                        }
+                        Navigator.pop(
+                                context,
+                                resultadoPath != null ? File(resultadoPath) : widget.imageFile,
+                        );
                 } catch (e) {
-                        debugPrint("Erro ao recortar moldura: $e");
+                        debugPrint("Erro ao recortar no Vita Bleach Guide: $e");
                         if (!mounted) return;
                         Navigator.pop(context, widget.imageFile);
                 } finally {
@@ -809,10 +914,21 @@ class _TelaAjusteMolduraCapturaState extends State<_TelaAjusteMolduraCaptura> {
                 return Scaffold(
                         backgroundColor: Colors.black,
                         appBar: AppBar(
-                                title: const Text('Ajustar na Moldura'),
+                                title: const Text('Vita Bleach Guide'),
                                 backgroundColor: const Color(0xFF5C6BC0),
                                 foregroundColor: Colors.white,
+                                leading: IconButton(
+                                        icon: const Icon(Icons.arrow_back),
+                                        onPressed: _salvando ? null : () => Navigator.pop(context, null),
+                                ),
                                 actions: [
+                                        IconButton(
+                                                tooltip: 'Como ajustar com a pinça',
+                                                icon: const Icon(Icons.help_outline),
+                                                onPressed: _salvando
+                                                    ? null
+                                                    : () => _exibirDicaPincaSeNecessario(forcarExibicao: true),
+                                        ),
                                         IconButton(
                                                 tooltip: 'Resetar enquadramento',
                                                 onPressed: _salvando
@@ -828,7 +944,7 @@ class _TelaAjusteMolduraCapturaState extends State<_TelaAjusteMolduraCaptura> {
                                                 const Padding(
                                                         padding: EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                                                         child: Text(
-                                                                'Arraste ou use pinça com o dedo para posicionar o rosto da testa ao queixo dentro da moldura.',
+                                                                'Ajuste com a pinça para focar o rosto dentro da máscara (BL1, BL2, BL3 e BL4).',
                                                                 textAlign: TextAlign.center,
                                                                 style: TextStyle(
                                                                         color: Colors.white70,
@@ -855,15 +971,26 @@ class _TelaAjusteMolduraCapturaState extends State<_TelaAjusteMolduraCaptura> {
                                                                                         ),
                                                                                         child: ClipRRect(
                                                                                                 borderRadius: BorderRadius.circular(16),
-                                                                                                child: InteractiveViewer(
-                                                                                                        transformationController: _transformationController,
-                                                                                                        minScale: 0.7,
-                                                                                                        maxScale: 4.0,
-                                                                                                        boundaryMargin: const EdgeInsets.all(120),
-                                                                                                        child: Image.file(
-                                                                                                                widget.imageFile,
-                                                                                                                fit: BoxFit.contain,
-                                                                                                        ),
+                                                                                                child: Stack(
+                                                                                                        fit: StackFit.expand,
+                                                                                                        children: [
+                                                                                                                InteractiveViewer(
+                                                                                                                        transformationController:
+                                                                                                                        _transformationController,
+                                                                                                                        minScale: 0.7,
+                                                                                                                        maxScale: 4.0,
+                                                                                                                        boundaryMargin: const EdgeInsets.all(120),
+                                                                                                                        child: Image.file(
+                                                                                                                                widget.imageFile,
+                                                                                                                                fit: BoxFit.contain,
+                                                                                                                        ),
+                                                                                                                ),
+                                                                                                                IgnorePointer(
+                                                                                                                        child: CustomPaint(
+                                                                                                                                painter: _MascaraRostoPainter(),
+                                                                                                                        ),
+                                                                                                                ),
+                                                                                                        ],
                                                                                                 ),
                                                                                         ),
                                                                                 ),
@@ -873,53 +1000,33 @@ class _TelaAjusteMolduraCapturaState extends State<_TelaAjusteMolduraCaptura> {
                                                 ),
                                                 Padding(
                                                         padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
-                                                        child: Row(
-                                                                children: [
-                                                                        Expanded(
-                                                                                child: OutlinedButton(
-                                                                                        style: OutlinedButton.styleFrom(
-                                                                                                foregroundColor: Colors.white,
-                                                                                                side: const BorderSide(color: Colors.white54),
-                                                                                                padding: const EdgeInsets.symmetric(vertical: 14),
-                                                                                                shape: RoundedRectangleBorder(
-                                                                                                        borderRadius: BorderRadius.circular(12),
-                                                                                                ),
-                                                                                        ),
-                                                                                        onPressed:
-                                                                                        _salvando ? null : () => Navigator.pop(context, null),
-                                                                                        child: const Text('Refazer'),
+                                                        child: SizedBox(
+                                                                width: double.infinity,
+                                                                child: ElevatedButton.icon(
+                                                                        style: ElevatedButton.styleFrom(
+                                                                                backgroundColor: const Color(0xFF5C6BC0),
+                                                                                foregroundColor: Colors.white,
+                                                                                padding: const EdgeInsets.symmetric(vertical: 14),
+                                                                                shape: RoundedRectangleBorder(
+                                                                                        borderRadius: BorderRadius.circular(12),
                                                                                 ),
                                                                         ),
-                                                                        const SizedBox(width: 14),
-                                                                        Expanded(
-                                                                                flex: 2,
-                                                                                child: ElevatedButton.icon(
-                                                                                        style: ElevatedButton.styleFrom(
-                                                                                                backgroundColor: const Color(0xFF5C6BC0),
-                                                                                                foregroundColor: Colors.white,
-                                                                                                padding: const EdgeInsets.symmetric(vertical: 14),
-                                                                                                shape: RoundedRectangleBorder(
-                                                                                                        borderRadius: BorderRadius.circular(12),
-                                                                                                ),
-                                                                                        ),
-                                                                                        onPressed: _salvando ? null : _confirmarEnquadramento,
-                                                                                        icon: _salvando
-                                                                                            ? const SizedBox(
-                                                                                                width: 18,
-                                                                                                height: 18,
-                                                                                                child: CircularProgressIndicator(
-                                                                                                        color: Colors.white,
-                                                                                                        strokeWidth: 2,
-                                                                                                ),
-                                                                                        )
-                                                                                            : const Icon(Icons.check),
-                                                                                        label: Text(
-                                                                                                _salvando ? 'Aplicando...' : 'Usar Enquadramento',
-                                                                                                style: const TextStyle(fontWeight: FontWeight.bold),
-                                                                                        ),
+                                                                        onPressed: _salvando ? null : _confirmarEnquadramento,
+                                                                        icon: _salvando
+                                                                            ? const SizedBox(
+                                                                                width: 18,
+                                                                                height: 18,
+                                                                                child: CircularProgressIndicator(
+                                                                                        color: Colors.white,
+                                                                                        strokeWidth: 2,
                                                                                 ),
+                                                                        )
+                                                                            : const Icon(Icons.arrow_forward),
+                                                                        label: Text(
+                                                                                _salvando ? 'Aplicando...' : 'Seguir para a simulação',
+                                                                                style: const TextStyle(fontWeight: FontWeight.bold),
                                                                         ),
-                                                                ],
+                                                                ),
                                                         ),
                                                 ),
                                         ],
@@ -927,6 +1034,42 @@ class _TelaAjusteMolduraCapturaState extends State<_TelaAjusteMolduraCaptura> {
                         ),
                 );
         }
+}
+
+class _MascaraRostoPainter extends CustomPainter {
+        @override
+        void paint(Canvas canvas, Size size) {
+                final double insetX = size.width * 0.10;
+                final double insetY = size.height * 0.14;
+                final Rect maskRect = Rect.fromLTRB(
+                        insetX,
+                        insetY,
+                        size.width - insetX,
+                        size.height - insetY,
+                );
+
+                final RRect maskRRect = RRect.fromRectAndRadius(
+                        maskRect,
+                        const Radius.circular(24),
+                );
+
+                final Path outer = Path()..addRect(Offset.zero & size);
+                final Path hole = Path()..addRRect(maskRRect);
+                final Path dimPath = Path.combine(PathOperation.difference, outer, hole);
+
+                final Paint dimPaint = Paint()
+                        ..color = Colors.black.withOpacity(0.38);
+                canvas.drawPath(dimPath, dimPaint);
+
+                final Paint borderPaint = Paint()
+                        ..color = Colors.white.withOpacity(0.85)
+                        ..style = PaintingStyle.stroke
+                        ..strokeWidth = 2.0;
+                canvas.drawRRect(maskRRect, borderPaint);
+        }
+
+        @override
+        bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 class _ModalInstrucoesLeitura extends StatefulWidget {
