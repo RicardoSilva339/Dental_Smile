@@ -69,7 +69,7 @@ Future<String?> _recortarCentroQuadradoEmIsolate(_CenterSquareParams params) asy
                         interpolation: img.Interpolation.cubic,
                 );
 
-                final jpgBytes = img.encodeJpg(finalAlta, quality: 97);
+                final jpgBytes = img.encodeJpg(finalAlta, quality: 92);
                 await File(params.outPath).writeAsBytes(jpgBytes, flush: true);
                 return params.outPath;
         } catch (e) {
@@ -145,7 +145,7 @@ Future<String?> _processarMolduraEmIsolate(_CropIsolateParams params) async {
                         interpolation: img.Interpolation.cubic,
                 );
 
-                final jpgBytes = img.encodeJpg(finalAlta, quality: 97);
+                final jpgBytes = img.encodeJpg(finalAlta, quality: 92);
                 await File(params.outPath).writeAsBytes(jpgBytes, flush: true);
                 return params.outPath;
         } catch (e) {
@@ -174,7 +174,7 @@ class _CaptureScreenState extends State<CaptureScreen> {
         double _maxZoom = 4.0;
         double _currentZoom = 1.5;
 
-        static const int _targetSize = 2048;
+        static const int _targetSize = 1424;
         static const String _kHideCaptureInstructionsKey = 'ocultar_instrucoes_captura';
 
         @override
@@ -310,10 +310,10 @@ class _CaptureScreenState extends State<CaptureScreen> {
                 );
         }
 
-        /// Recorta direto da foto original em isolate (qualidade 97, interpolacao cubic, 2048x2048).
+        /// Recorta direto da foto original em isolate (qualidade 92, interpolacao cubic, 1424x1424).
         Future<File> _processarAltaNitidez(String sourcePath) async {
                 final String finalOutPath =
-                    '${sourcePath}_ds2048_hq_${DateTime.now().millisecondsSinceEpoch}.jpg';
+                    '${sourcePath}_ds1424_hq_${DateTime.now().millisecondsSinceEpoch}.jpg';
 
                 try {
                         final String? croppedPath = await compute(
@@ -638,6 +638,7 @@ class _CaptureScreenState extends State<CaptureScreen> {
                                                                                         ),
                                                                                         SizedBox(width: 7),
                                                                                         Text(
+                                                                                                'Ajuste e centralize o rosto nesta mascará'
                                                                                                 'Preencha o quadro da testa ao queixo',
                                                                                                 style: TextStyle(
                                                                                                         color: Colors.white,
@@ -812,9 +813,9 @@ class _VitaBleachGuideScreenState extends State<_VitaBleachGuideScreen> {
                                                                 crossAxisAlignment: CrossAxisAlignment.start,
                                                                 children: [
                                                                         const Text(
-                                                                                'Use o gesto de pinça e arraste para encaixar o rosto dentro da máscara, '
+                                                                                'Use o gesto de pinça e ajuste para encaixar o rosto dentro da máscara, '
                                                                                     'focando a região central do rosto sem cobrir olhos, bochechas ou boca '
-                                                                                    'e evitando sobras do fundo.',
+                                                                                    'e evitando sobras do fundo "Somente o Rosto!".',
                                                                                 style: TextStyle(fontSize: 13.5, height: 1.4),
                                                                         ),
                                                                         const SizedBox(height: 12),
@@ -944,7 +945,7 @@ class _VitaBleachGuideScreenState extends State<_VitaBleachGuideScreen> {
                                                 const Padding(
                                                         padding: EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                                                         child: Text(
-                                                                'Ajuste com a pinça para focar o rosto dentro da máscara (BL1, BL2, BL3 e BL4).',
+                                                                'Ajuste com a pinça para focar o rosto dentro da máscara.',
                                                                 textAlign: TextAlign.center,
                                                                 style: TextStyle(
                                                                         color: Colors.white70,
@@ -971,26 +972,16 @@ class _VitaBleachGuideScreenState extends State<_VitaBleachGuideScreen> {
                                                                                         ),
                                                                                         child: ClipRRect(
                                                                                                 borderRadius: BorderRadius.circular(16),
-                                                                                                child: Stack(
-                                                                                                        fit: StackFit.expand,
-                                                                                                        children: [
-                                                                                                                InteractiveViewer(
-                                                                                                                        transformationController:
-                                                                                                                        _transformationController,
-                                                                                                                        minScale: 0.7,
-                                                                                                                        maxScale: 4.0,
-                                                                                                                        boundaryMargin: const EdgeInsets.all(120),
-                                                                                                                        child: Image.file(
-                                                                                                                                widget.imageFile,
-                                                                                                                                fit: BoxFit.contain,
-                                                                                                                        ),
-                                                                                                                ),
-                                                                                                                IgnorePointer(
-                                                                                                                        child: CustomPaint(
-                                                                                                                                painter: _MascaraRostoPainter(),
-                                                                                                                        ),
-                                                                                                                ),
-                                                                                                        ],
+                                                                                                child: InteractiveViewer(
+                                                                                                        transformationController:
+                                                                                                        _transformationController,
+                                                                                                        minScale: 0.7,
+                                                                                                        maxScale: 4.0,
+                                                                                                        boundaryMargin: const EdgeInsets.all(120),
+                                                                                                        child: Image.file(
+                                                                                                                widget.imageFile,
+                                                                                                                fit: BoxFit.contain,
+                                                                                                        ),
                                                                                                 ),
                                                                                         ),
                                                                                 ),
@@ -1034,42 +1025,6 @@ class _VitaBleachGuideScreenState extends State<_VitaBleachGuideScreen> {
                         ),
                 );
         }
-}
-
-class _MascaraRostoPainter extends CustomPainter {
-        @override
-        void paint(Canvas canvas, Size size) {
-                final double insetX = size.width * 0.10;
-                final double insetY = size.height * 0.14;
-                final Rect maskRect = Rect.fromLTRB(
-                        insetX,
-                        insetY,
-                        size.width - insetX,
-                        size.height - insetY,
-                );
-
-                final RRect maskRRect = RRect.fromRectAndRadius(
-                        maskRect,
-                        const Radius.circular(24),
-                );
-
-                final Path outer = Path()..addRect(Offset.zero & size);
-                final Path hole = Path()..addRRect(maskRRect);
-                final Path dimPath = Path.combine(PathOperation.difference, outer, hole);
-
-                final Paint dimPaint = Paint()
-                        ..color = Colors.black.withOpacity(0.38);
-                canvas.drawPath(dimPath, dimPaint);
-
-                final Paint borderPaint = Paint()
-                        ..color = Colors.white.withOpacity(0.85)
-                        ..style = PaintingStyle.stroke
-                        ..strokeWidth = 2.0;
-                canvas.drawRRect(maskRRect, borderPaint);
-        }
-
-        @override
-        bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 class _ModalInstrucoesLeitura extends StatefulWidget {
