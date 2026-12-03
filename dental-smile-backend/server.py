@@ -74,15 +74,15 @@ ESCALA_BL_REFERENCIA = {
     'bl4': {'indices': [17, 19], 'tons': [SHADE_MAP[17], SHADE_MAP[19]]},
 }
 
-# Blocos estruturais para fechar diastema central, clarear de verdade e impedir barba assimetrica
+# Blocos limpos: fechamento de diastemas e preservacao facial sem mencionar pelos/barba
 BLOCO_DIASTEMA_E_DENTES = (
-    "Close the midline gap and diastema between the two upper central incisors so they touch cleanly in the center, "
-    "close interdental spaces with natural contact points, keep tooth length moderate and natural without excessive elongation."
+    "Close the gap between the upper central incisors so they meet cleanly at the midline, "
+    "close gaps between adjacent teeth with firm natural contact, and keep balanced natural tooth proportions."
 )
 
-BLOCO_PELE_SEM_BARBA = (
-    "Keep the chin, jawline, and lower face smooth and clean with no new facial hair, no one-sided beard or stubble growth, "
-    "preserve original face, eyes, glasses, lips, and natural skin lighting."
+BLOCO_PRESERVACAO_FACIAL = (
+    "Keep the rest of the face, eyes, glasses, lips, gums, chin, and skin tone identical to the original photo "
+    "with smooth natural skin texture and even lighting."
 )
 
 # ==============================================================================
@@ -93,36 +93,32 @@ CONFIG_POR_COR = {
         'seed': 682198,
         'prompt': (
             f"{BLOCO_DIASTEMA_E_DENTES} "
-            "Apply strong even whitening to BL1 (0M1) bright white porcelain tooth shade across teeth, "
-            "balanced enamel sheen, realistic dental photo. "
-            f"{BLOCO_PELE_SEM_BARBA}"
+            "Whiten all visible teeth to a bright clean BL1 (0M1) white shade with even tone and natural enamel finish. "
+            f"{BLOCO_PRESERVACAO_FACIAL}"
         ),
     },
     'bl2': {
         'seed': 682198,
         'prompt': (
             f"{BLOCO_DIASTEMA_E_DENTES} "
-            "Apply clear visible whitening to BL2 (0M2 / 1M1) bright clean white tooth shade across teeth, "
-            "removing yellow cast while keeping natural enamel texture and balanced sheen, realistic dental photo. "
-            f"{BLOCO_PELE_SEM_BARBA}"
+            "Whiten all visible teeth to a clear bright BL2 (0M2 / 1M1) shade with uniform whiteness and natural enamel finish. "
+            f"{BLOCO_PRESERVACAO_FACIAL}"
         ),
     },
     'bl3': {
         'seed': 682198,
         'prompt': (
             f"{BLOCO_DIASTEMA_E_DENTES} "
-            "Apply visible whitening to BL3 (1M2 / 2M1) light clean tooth shade across teeth, "
-            "natural enamel texture and balanced sheen, realistic dental photo. "
-            f"{BLOCO_PELE_SEM_BARBA}"
+            "Whiten all visible teeth to a clear bright BL3 (1M2 / 2M1) shade with even tone and natural enamel finish. "
+            f"{BLOCO_PRESERVACAO_FACIAL}"
         ),
     },
     'bl4': {
         'seed': 682198,
         'prompt': (
             f"{BLOCO_DIASTEMA_E_DENTES} "
-            "Apply natural light BL4 (3M2 / 3R1.5) tooth shade across teeth, "
-            "natural enamel texture and balanced sheen, realistic dental photo. "
-            f"{BLOCO_PELE_SEM_BARBA}"
+            "Adjust all visible teeth to a natural light BL4 (3M2 / 3R1.5) shade with even tone and natural enamel finish. "
+            f"{BLOCO_PRESERVACAO_FACIAL}"
         ),
     },
 }
