@@ -638,8 +638,7 @@ class _CaptureScreenState extends State<CaptureScreen> {
                                                                                         ),
                                                                                         SizedBox(width: 7),
                                                                                         Text(
-                                                                                                'Ajuste e centralize o rosto nesta mascará'
-                                                                                                'Preencha o quadro da testa ao queixo',
+                                                                                                'Ajuste e centralize o rosto nesta mascará!',
                                                                                                 style: TextStyle(
                                                                                                         color: Colors.white,
                                                                                                         fontSize: 12.5,
@@ -868,44 +867,60 @@ class _VitaBleachGuideScreenState extends State<_VitaBleachGuideScreen> {
                 if (_salvando) return;
                 setState(() => _salvando = true);
 
-                await Future.delayed(const Duration(milliseconds: 30));
-                if (!mounted) return;
+                final Stopwatch sw = Stopwatch()..start();
 
                 try {
+                        await Future<void>.delayed(Duration.zero);
+                        if (!mounted) return;
+
                         final box =
                         _molduraKey.currentContext?.findRenderObject() as RenderBox?;
 
-                        if (box == null || !box.hasSize || box.size.width <= 0) {
-                                if (!mounted) return;
-                                Navigator.pop(context, widget.imageFile);
-                                return;
+                        File arquivoResultado = widget.imageFile;
+
+                        if (box != null && box.hasSize && box.size.width > 0) {
+                                final outPath =
+                                    '${widget.imageFile.path}_vita_guia_${DateTime.now().millisecondsSinceEpoch}.jpg';
+
+                                final String? resultadoPath = await compute(
+                                        _processarMolduraEmIsolate,
+                                        _CropIsolateParams(
+                                                sourcePath: widget.imageFile.path,
+                                                outPath: outPath,
+                                                boxW: box.size.width,
+                                                boxH: box.size.height,
+                                                matrixStorage:
+                                                List<double>.from(_transformationController.value.storage),
+                                                targetSize: widget.targetSize,
+                                        ),
+                                );
+
+                                if (resultadoPath != null) {
+                                        arquivoResultado = File(resultadoPath);
+                                }
                         }
 
-                        final outPath =
-                            '${widget.imageFile.path}_vita_guia_${DateTime.now().millisecondsSinceEpoch}.jpg';
-
-                        final String? resultadoPath = await compute(
-                                _processarMolduraEmIsolate,
-                                _CropIsolateParams(
-                                        sourcePath: widget.imageFile.path,
-                                        outPath: outPath,
-                                        boxW: box.size.width,
-                                        boxH: box.size.height,
-                                        matrixStorage: List<double>.from(_transformationController.value.storage),
-                                        targetSize: widget.targetSize,
-                                ),
-                        );
+                        const int minVisibleMs = 350;
+                        final int elapsedMs = sw.elapsedMilliseconds;
+                        if (elapsedMs < minVisibleMs) {
+                                await Future<void>.delayed(
+                                    Duration(milliseconds: minVisibleMs - elapsedMs));
+                        }
 
                         if (!mounted) return;
-                        Navigator.pop(
-                                context,
-                                resultadoPath != null ? File(resultadoPath) : widget.imageFile,
-                        );
+                        Navigator.pop(context, arquivoResultado);
                 } catch (e) {
                         debugPrint("Erro ao recortar no Vita Bleach Guide: $e");
+                        const int minVisibleMs = 350;
+                        final int elapsedMs = sw.elapsedMilliseconds;
+                        if (elapsedMs < minVisibleMs) {
+                                await Future<void>.delayed(
+                                    Duration(milliseconds: minVisibleMs - elapsedMs));
+                        }
                         if (!mounted) return;
                         Navigator.pop(context, widget.imageFile);
                 } finally {
+                        sw.stop();
                         if (mounted) setState(() => _salvando = false);
                 }
         }
