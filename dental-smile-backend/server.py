@@ -34,7 +34,7 @@ TABELA_PACOTES = {
     '100': {'creditos': 100, 'valor': '579.00', 'titulo': 'Pacote 100 Creditos Dental Smile'}
 }
 
-# Referencia de tons (1 a 29) e faixas alvo para BL1-BL4
+# Referencia de tons (1 a 29) e faixas alvo para BL1-BL4 (Vita Bleach Guide)
 SHADE_MAP = {
      1: "0M1",
      2: "0M2",
@@ -74,52 +74,39 @@ ESCALA_BL_REFERENCIA = {
     'bl4': {'indices': [17, 19], 'tons': [SHADE_MAP[17], SHADE_MAP[19]]},
 }
 
-# Blocos limpos: fechamento de diastemas e preservacao facial sem mencionar pelos/barba
-BLOCO_DIASTEMA_E_DENTES = (
-    "Close the gap between the upper central incisors so they meet cleanly at the midline, "
-    "close gaps between adjacent teeth with firm natural contact, and keep balanced natural tooth proportions."
+# ==============================================================================
+# PADRAO CONSOLIDADO (77 TOKENS) - MESMA ESTRUTURA PARA BL1, BL2, BL3 E BL4
+# ==============================================================================
+BLOCO_DENTES_PADRAO = (
+    "Prominent well-formed teeth with closed interdental spaces and even contact points, "
+    "balanced tooth size and natural smile presence."
 )
 
-BLOCO_PRESERVACAO_FACIAL = (
-    "Keep the rest of the face, eyes, glasses, lips, gums, chin, and skin tone identical to the original photo "
-    "with smooth natural skin texture and even lighting."
+BLOCO_ESMALTE_E_ROSTO_PADRAO = (
+    "with natural enamel depth, incisal translucency, subtle opalescence, lifelike gloss, "
+    "biomimetic dentistry, photorealistic dental photography. "
+    "Preserved original face, glasses, lips, and balanced natural skin lighting."
 )
 
-# ==============================================================================
-# CONFIGURACAO 100% ISOLADA POR COR (BL1, BL2, BL3, BL4)
-# ==============================================================================
+def montar_prompt_padrao(escala_vita):
+    return f"{BLOCO_DENTES_PADRAO} {escala_vita} {BLOCO_ESMALTE_E_ROSTO_PADRAO}"
+
 CONFIG_POR_COR = {
     'bl1': {
         'seed': 682198,
-        'prompt': (
-            f"{BLOCO_DIASTEMA_E_DENTES} "
-            "Whiten all visible teeth to a bright clean BL1 (0M1) white shade with even tone and natural enamel finish. "
-            f"{BLOCO_PRESERVACAO_FACIAL}"
-        ),
+        'prompt': montar_prompt_padrao("Bright BL1 (0M1) shade"),
     },
     'bl2': {
         'seed': 682198,
-        'prompt': (
-            f"{BLOCO_DIASTEMA_E_DENTES} "
-            "Whiten all visible teeth to a clear bright BL2 (0M2 / 1M1) shade with uniform whiteness and natural enamel finish. "
-            f"{BLOCO_PRESERVACAO_FACIAL}"
-        ),
+        'prompt': montar_prompt_padrao("Bright BL2 (0M2 / 1M1) shade"),
     },
     'bl3': {
         'seed': 682198,
-        'prompt': (
-            f"{BLOCO_DIASTEMA_E_DENTES} "
-            "Whiten all visible teeth to a clear bright BL3 (1M2 / 2M1) shade with even tone and natural enamel finish. "
-            f"{BLOCO_PRESERVACAO_FACIAL}"
-        ),
+        'prompt': montar_prompt_padrao("Natural bright BL3 (1M2 / 2M1) shade"),
     },
     'bl4': {
         'seed': 682198,
-        'prompt': (
-            f"{BLOCO_DIASTEMA_E_DENTES} "
-            "Adjust all visible teeth to a natural light BL4 (3M2 / 3R1.5) shade with even tone and natural enamel finish. "
-            f"{BLOCO_PRESERVACAO_FACIAL}"
-        ),
+        'prompt': montar_prompt_padrao("Soft natural BL4 (3M2 / 3R1.5) shade"),
     },
 }
 
@@ -1133,7 +1120,7 @@ def process_smile():
         print(f"[ENTRADA RECEBIDA] Usuario: {api_key} | Device: {device_id or 'N/A'} | Cor: {selected_color.upper()} | Ref: {ref_info['tons']}")
         print(f"[DIMENSOES RAW] {raw_w}x{raw_h} ({raw_mp:.2f} MP) | Base64 bytes: {len(image_data)} B")
         print(f"[DIMENSOES PROC] {proc_w}x{proc_h} ({proc_mp:.2f} MP) | Target: 1424x1424 (2.03 MP)")
-        print(f"[PROMPT BLOCOS] Seed: {seed_usada} | Prompt: {prompt_text}")
+        print(f"[PROMPT PADRAO 77 TOKENS] Seed: {seed_usada} | Prompt: {prompt_text}")
         print("=" * 64)
 
         buffered_orig_jpg = io.BytesIO()
