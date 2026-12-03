@@ -75,8 +75,8 @@ ESCALA_BL_REFERENCIA = {
 }
 
 # ==============================================================================
-# PADRAO CALIBRADO (~60 TOKENS) - AUMENTO DO BL2 + ARCADAS SUPERIOR E INFERIOR VISIVEIS
-# Seed de referencia memorizada: 682198 (teste atual com seed dinamica: None)
+# PADRAO CALIBRADO (~60 TOKENS) - ARCADAS SUPERIOR E INFERIOR VISIVEIS + MARFIM BL4
+# Seed memorizada de referencia: 682198 (ou 62481 do teste no playground)
 # ==============================================================================
 BLOCO_INICIO_PADRAO = (
     "Zero dark gaps, teeth touching tightly with closed diastema, wider teeth, "
@@ -93,19 +93,19 @@ def montar_prompt_padrao(descricao_cor):
 
 CONFIG_POR_COR = {
     'bl1': {
-        'seed': None,
+        'seed': 682198,
         'prompt': montar_prompt_padrao("uniform ultra-bright pure white BL1"),
     },
     'bl2': {
-        'seed': None,
+        'seed': 682198,
         'prompt': montar_prompt_padrao("uniform bright luminous white BL2"),
     },
     'bl3': {
-        'seed': None,
+        'seed': 682198,
         'prompt': montar_prompt_padrao("uniform natural bright white BL3"),
     },
     'bl4': {
-        'seed': None,
+        'seed': 682198,
         'prompt': montar_prompt_padrao("uniform warm natural ivory BL4"),
     },
 }
@@ -211,7 +211,7 @@ def init_db():
 
 init_db()
 
-print("Servidor iniciado com Flux 2 Pro (Entrada 1424x1424 ~2.03MP -> Saida 2MP ~$0.08) + Mercado Pago")
+print("Servidor iniciado com Flux 2 Pro (Pre-processamento minimo sem resize forcado) + Mercado Pago")
 
 def enviar_email_codigo(destinatario, nome, codigo, assunto="Codigo de Verificacao - Dental Smile"):
     if not RESEND_API_KEY:
@@ -1101,16 +1101,20 @@ def process_smile():
         if "," in image_b64:
             image_b64 = image_b64.split(",")[1]
 
-        image_data = base64.b64decode(image_b64)
-        orig_image = Image.open(io.BytesIO(image_data))
+        raw_bytes = base64.b64decode(image_b64)
+        orig_image = Image.open(io.BytesIO(raw_bytes))
         orig_image = ImageOps.exif_transpose(orig_image) or orig_image
 
         raw_w, raw_h = orig_image.size
         raw_mp = calcular_mp(raw_w, raw_h)
 
+        # Mantem a proporcao original sem esticar nem forcar 1424x1424
         rgb_image = orig_image.convert("RGB")
-        img_proc = rgb_image.resize((1424, 1424), Image.Resampling.LANCZOS)
-        proc_w, proc_h = img_proc.size
+        max_lado = 2048
+        if max(rgb_image.size) > max_lado:
+            rgb_image.thumbnail((max_lado, max_lado), Image.Resampling.LANCZOS)
+
+        proc_w, proc_h = rgb_image.size
         proc_mp = calcular_mp(proc_w, proc_h)
 
         ref_info = ESCALA_BL_REFERENCIA.get(selected_color, ESCALA_BL_REFERENCIA['bl2'])
@@ -1118,19 +1122,15 @@ def process_smile():
 
         print("=" * 64)
         print(f"[ENTRADA RECEBIDA] Usuario: {api_key} | Device: {device_id or 'N/A'} | Cor: {selected_color.upper()} | Ref: {ref_info['tons']}")
-        print(f"[DIMENSOES RAW] {raw_w}x{raw_h} ({raw_mp:.2f} MP) | Base64 bytes: {len(image_data)} B")
-        print(f"[DIMENSOES PROC] {proc_w}x{proc_h} ({proc_mp:.2f} MP) | Target: 1424x1424 (2.03 MP)")
+        print(f"[DIMENSOES RAW] {raw_w}x{raw_h} ({raw_mp:.2f} MP) | Base64 bytes: {len(raw_bytes)} B")
+        print(f"[DIMENSOES PROC] {proc_w}x{proc_h} ({proc_mp:.2f} MP) | Sem resize forcado")
         print(f"[PROMPT CALIBRADO ~60 TOKENS] Seed: {seed_usada} | Prompt: {prompt_text}")
         print("=" * 64)
 
-        buffered_orig_jpg = io.BytesIO()
-        img_proc.save(buffered_orig_jpg, format="JPEG", quality=90, optimize=True)
-        orig_jpg_bytes = buffered_orig_jpg.getvalue()
-        original_processed_b64 = base64.b64encode(orig_jpg_bytes).decode('utf-8')
-
-        buffered_replicate_jpg = io.BytesIO()
-        img_proc.save(buffered_replicate_jpg, format="JPEG", quality=96, optimize=True)
-        rep_jpg_bytes = buffered_replicate_jpg.getvalue()
+        buf_rep = io.BytesIO()
+        rgb_image.save(buf_rep, format="JPEG", quality=98, optimize=True)
+        rep_jpg_bytes = buf_rep.getvalue()
+        original_processed_b64 = base64.b64encode(rep_jpg_bytes).decode('utf-8')
 
         replicate_token = os.environ.get("REPLICATE_API_TOKEN")
         headers = {
@@ -1139,7 +1139,7 @@ def process_smile():
         }
 
         t_upload = time.time()
-        print(f"[REPLICATE UPLOAD] Enviando {proc_w}x{proc_h} ({proc_mp:.2f} MP) | JPEG q96 ({len(rep_jpg_bytes) / 1024:.1f} KB)...")
+        print(f"[REPLICATE UPLOAD] Enviando {proc_w}x{proc_h} ({proc_mp:.2f} MP) | JPEG q98 ({len(rep_jpg_bytes) / 1024:.1f} KB)...")
         file_resp = requests.post(
             "https://api.replicate.com/v1/files",
             headers={"Authorization": f"Bearer {replicate_token}"},
@@ -1155,13 +1155,13 @@ def process_smile():
         input_image_url = file_data.get("urls", {}).get("get") or file_data.get("url")
 
         t_ia = time.time()
-        print(f"[REPLICATE IA] Disparando black-forest-labs/flux-2-pro | aspect_ratio=1:1 | resolution=2 MP | output_format=png | seed={seed_usada}...")
+        print(f"[REPLICATE IA] Disparando black-forest-labs/flux-2-pro | aspect_ratio=match_input_image | resolution=2 MP | output_format=png | seed={seed_usada}...")
 
         payload = {
             "input": {
                 "prompt": prompt_text,
                 "input_images": [input_image_url],
-                "aspect_ratio": "1:1",
+                "aspect_ratio": "match_input_image",
                 "resolution": "2 MP",
                 "seed": seed_usada,
                 "output_format": "png",
@@ -1232,19 +1232,18 @@ def process_smile():
         raw_ai_format = ai_image_raw.format or "PNG"
 
         ai_image_rgb = ai_image_raw.convert("RGB")
-        ai_crop_restaurado = ai_image_rgb.resize((1424, 1424), Image.Resampling.LANCZOS)
-        out_w, out_h = ai_crop_restaurado.size
+        out_w, out_h = ai_image_rgb.size
         out_mp = calcular_mp(out_w, out_h)
 
         buffered_out = io.BytesIO()
-        ai_crop_restaurado.save(buffered_out, format="JPEG", quality=92, optimize=True)
+        ai_image_rgb.save(buffered_out, format="JPEG", quality=95, optimize=True)
         out_jpg_bytes = buffered_out.getvalue()
         processed_b64 = base64.b64encode(out_jpg_bytes).decode('utf-8')
         ret_elapsed = time.time() - t_ret
         total_elapsed = time.time() - t0
 
         print(f"[RETORNO IA BRUTO] Formato: {raw_ai_format} | Dimensoes: {raw_ai_w}x{raw_ai_h} ({raw_ai_mp:.2f} MP) | Peso: {len(download_bytes) / 1024:.1f} KB")
-        print(f"[SAIDA FINAL APP] JPEG q92 | Dimensoes: {out_w}x{out_h} ({out_mp:.2f} MP) | Peso: {len(out_jpg_bytes) / 1024:.1f} KB | Download+Proc: {ret_elapsed:.2f}s | Total: {total_elapsed:.2f}s")
+        print(f"[SAIDA FINAL APP] JPEG q95 | Dimensoes: {out_w}x{out_h} ({out_mp:.2f} MP) | Peso: {len(out_jpg_bytes) / 1024:.1f} KB | Download+Proc: {ret_elapsed:.2f}s | Total: {total_elapsed:.2f}s")
 
         cur.execute("UPDATE usuarios SET creditos = creditos - 1 WHERE api_key = %s OR email = %s RETURNING creditos;", (api_key, api_key))
         novo_saldo = cur.fetchone()[0]
