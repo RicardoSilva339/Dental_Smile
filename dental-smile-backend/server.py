@@ -75,38 +75,36 @@ ESCALA_BL_REFERENCIA = {
 }
 
 # ==============================================================================
-# PADRAO CONSOLIDADO (77 TOKENS) - MESMA ESTRUTURA PARA BL1, BL2, BL3 E BL4
+# PADRAO ENXUTO (~54 TOKENS) - TODOS OS DENTES SUPERIORES + CLAREAMENTO INFERIOR
 # ==============================================================================
-BLOCO_DENTES_PADRAO = (
-    "Prominent well-formed teeth with closed interdental spaces and even contact points, "
-    "balanced tooth size and natural smile presence."
+BLOCO_INICIO_PADRAO = (
+    "Close all gaps between upper teeth, widen and slightly lengthen all upper teeth with"
 )
 
-BLOCO_ESMALTE_E_ROSTO_PADRAO = (
-    "with natural enamel depth, incisal translucency, subtle opalescence, lifelike gloss, "
-    "biomimetic dentistry, photorealistic dental photography. "
-    "Preserved original face, glasses, lips, and balanced natural skin lighting."
+BLOCO_FIM_PADRAO = (
+    "porcelain veneers, whiten lower teeth to match, natural enamel depth, incisal translucency, "
+    "subtle opalescence, lifelike gloss, biomimetic dentistry. Keep original face."
 )
 
-def montar_prompt_padrao(escala_vita):
-    return f"{BLOCO_DENTES_PADRAO} {escala_vita} {BLOCO_ESMALTE_E_ROSTO_PADRAO}"
+def montar_prompt_padrao(descricao_cor):
+    return f"{BLOCO_INICIO_PADRAO} {descricao_cor} {BLOCO_FIM_PADRAO}"
 
 CONFIG_POR_COR = {
     'bl1': {
         'seed': 682198,
-        'prompt': montar_prompt_padrao("Bright BL1 (0M1) shade"),
+        'prompt': montar_prompt_padrao("uniform ultra-bright pure white BL1"),
     },
     'bl2': {
         'seed': 682198,
-        'prompt': montar_prompt_padrao("Bright BL2 (0M2 / 1M1) shade"),
+        'prompt': montar_prompt_padrao("uniform bright luminous white BL2"),
     },
     'bl3': {
         'seed': 682198,
-        'prompt': montar_prompt_padrao("Natural bright BL3 (1M2 / 2M1) shade"),
+        'prompt': montar_prompt_padrao("uniform natural bright white BL3"),
     },
     'bl4': {
         'seed': 682198,
-        'prompt': montar_prompt_padrao("Soft natural BL4 (3M2 / 3R1.5) shade"),
+        'prompt': montar_prompt_padrao("uniform soft natural white BL4"),
     },
 }
 
@@ -1120,7 +1118,7 @@ def process_smile():
         print(f"[ENTRADA RECEBIDA] Usuario: {api_key} | Device: {device_id or 'N/A'} | Cor: {selected_color.upper()} | Ref: {ref_info['tons']}")
         print(f"[DIMENSOES RAW] {raw_w}x{raw_h} ({raw_mp:.2f} MP) | Base64 bytes: {len(image_data)} B")
         print(f"[DIMENSOES PROC] {proc_w}x{proc_h} ({proc_mp:.2f} MP) | Target: 1424x1424 (2.03 MP)")
-        print(f"[PROMPT PADRAO 77 TOKENS] Seed: {seed_usada} | Prompt: {prompt_text}")
+        print(f"[PROMPT ENXUTO ~54 TOKENS] Seed: {seed_usada} | Prompt: {prompt_text}")
         print("=" * 64)
 
         buffered_orig_jpg = io.BytesIO()
