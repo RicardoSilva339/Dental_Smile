@@ -75,11 +75,12 @@ ESCALA_BL_REFERENCIA = {
 }
 
 # ==============================================================================
-# PADRAO CALIBRADO (~56 TOKENS) - SEM SEED TRAVADO PARA EVITAR COMPRESSAO FACIAL
+# PADRAO CALIBRADO (~60 TOKENS) - AUMENTO DO BL2 + ARCADAS SUPERIOR E INFERIOR VISIVEIS
+# Seed de referencia memorizada: 682198 (teste atual com seed dinamica: None)
 # ==============================================================================
 BLOCO_INICIO_PADRAO = (
-    "Zero dark gaps, teeth touching tightly with closed diastema, wider teeth and "
-    "longer incisal edges for fuller vertical tooth height and a balanced smile with"
+    "Zero dark gaps, teeth touching tightly with closed diastema, wider teeth, "
+    "longer incisal edges for fuller tooth size, keep both upper and lower teeth visible with"
 )
 
 BLOCO_FIM_PADRAO = (
@@ -105,7 +106,7 @@ CONFIG_POR_COR = {
     },
     'bl4': {
         'seed': None,
-        'prompt': montar_prompt_padrao("uniform soft natural white BL4"),
+        'prompt': montar_prompt_padrao("uniform warm natural ivory BL4"),
     },
 }
 
@@ -1119,7 +1120,7 @@ def process_smile():
         print(f"[ENTRADA RECEBIDA] Usuario: {api_key} | Device: {device_id or 'N/A'} | Cor: {selected_color.upper()} | Ref: {ref_info['tons']}")
         print(f"[DIMENSOES RAW] {raw_w}x{raw_h} ({raw_mp:.2f} MP) | Base64 bytes: {len(image_data)} B")
         print(f"[DIMENSOES PROC] {proc_w}x{proc_h} ({proc_mp:.2f} MP) | Target: 1424x1424 (2.03 MP)")
-        print(f"[PROMPT CALIBRADO ~56 TOKENS] Seed: {seed_usada} | Prompt: {prompt_text}")
+        print(f"[PROMPT CALIBRADO ~60 TOKENS] Seed: {seed_usada} | Prompt: {prompt_text}")
         print("=" * 64)
 
         buffered_orig_jpg = io.BytesIO()
