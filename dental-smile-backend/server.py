@@ -75,7 +75,7 @@ ESCALA_BL_REFERENCIA = {
 }
 
 # ==============================================================================
-# PADRAO FINAL (~56 TOKENS) - FECHAMENTO TOTAL DE DIASTEMA + ALTURA INCISAL + BRILHO
+# PADRAO CALIBRADO (~56 TOKENS) - SEM SEED TRAVADO PARA EVITAR COMPRESSAO FACIAL
 # ==============================================================================
 BLOCO_INICIO_PADRAO = (
     "Zero dark gaps, teeth touching tightly with closed diastema, wider teeth and "
@@ -92,19 +92,19 @@ def montar_prompt_padrao(descricao_cor):
 
 CONFIG_POR_COR = {
     'bl1': {
-        'seed': 682198,
+        'seed': None,
         'prompt': montar_prompt_padrao("uniform ultra-bright pure white BL1"),
     },
     'bl2': {
-        'seed': 682198,
+        'seed': None,
         'prompt': montar_prompt_padrao("uniform bright luminous white BL2"),
     },
     'bl3': {
-        'seed': 682198,
+        'seed': None,
         'prompt': montar_prompt_padrao("uniform natural bright white BL3"),
     },
     'bl4': {
-        'seed': 682198,
+        'seed': None,
         'prompt': montar_prompt_padrao("uniform soft natural white BL4"),
     },
 }
@@ -1119,7 +1119,7 @@ def process_smile():
         print(f"[ENTRADA RECEBIDA] Usuario: {api_key} | Device: {device_id or 'N/A'} | Cor: {selected_color.upper()} | Ref: {ref_info['tons']}")
         print(f"[DIMENSOES RAW] {raw_w}x{raw_h} ({raw_mp:.2f} MP) | Base64 bytes: {len(image_data)} B")
         print(f"[DIMENSOES PROC] {proc_w}x{proc_h} ({proc_mp:.2f} MP) | Target: 1424x1424 (2.03 MP)")
-        print(f"[PROMPT FINAL ~56 TOKENS] Seed: {seed_usada} | Prompt: {prompt_text}")
+        print(f"[PROMPT CALIBRADO ~56 TOKENS] Seed: {seed_usada} | Prompt: {prompt_text}")
         print("=" * 64)
 
         buffered_orig_jpg = io.BytesIO()
