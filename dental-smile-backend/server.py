@@ -75,17 +75,18 @@ ESCALA_BL_REFERENCIA = {
 }
 
 # ==============================================================================
-# PADRAO CALIBRADO (~60 TOKENS) - ARCADAS SUPERIOR E INFERIOR VISIVEIS + MARFIM BL4
-# Seed memorizada de referencia: 682198 (ou 62481 do teste no playground)
+# PADRAO CALIBRADO (~61 TOKENS) - SEM "KEEP ORIGINAL FACE." + ARCADAS UNIFORMES
+# Seed memorizada de referencia: 682198
 # ==============================================================================
 BLOCO_INICIO_PADRAO = (
     "Zero dark gaps, teeth touching tightly with closed diastema, wider teeth, "
-    "longer incisal edges for fuller tooth size, keep both upper and lower teeth visible with"
+    "longer incisal edges for fuller tooth vertical tooth height and a balanced smile, "
+    "keep both upper and lower teeth visible and uniform with"
 )
 
 BLOCO_FIM_PADRAO = (
     "porcelain veneers, natural enamel depth, incisal translucency, "
-    "subtle opalescence, lifelike gloss, biomimetic dentistry. Keep original face."
+    "subtle opalescence, lifelike gloss, biomimetic dentistry."
 )
 
 def montar_prompt_padrao(descricao_cor):
@@ -211,7 +212,7 @@ def init_db():
 
 init_db()
 
-print("Servidor iniciado com Flux 2 Pro (Pre-processamento minimo sem resize forcado) + Mercado Pago")
+print("Servidor iniciado com Flux 2 Pro (Sem 'Keep original face.' + Arcadas uniformes) + Mercado Pago")
 
 def enviar_email_codigo(destinatario, nome, codigo, assunto="Codigo de Verificacao - Dental Smile"):
     if not RESEND_API_KEY:
@@ -1124,7 +1125,7 @@ def process_smile():
         print(f"[ENTRADA RECEBIDA] Usuario: {api_key} | Device: {device_id or 'N/A'} | Cor: {selected_color.upper()} | Ref: {ref_info['tons']}")
         print(f"[DIMENSOES RAW] {raw_w}x{raw_h} ({raw_mp:.2f} MP) | Base64 bytes: {len(raw_bytes)} B")
         print(f"[DIMENSOES PROC] {proc_w}x{proc_h} ({proc_mp:.2f} MP) | Sem resize forcado")
-        print(f"[PROMPT CALIBRADO ~60 TOKENS] Seed: {seed_usada} | Prompt: {prompt_text}")
+        print(f"[PROMPT CALIBRADO ~61 TOKENS] Seed: {seed_usada} | Prompt: {prompt_text}")
         print("=" * 64)
 
         buf_rep = io.BytesIO()
