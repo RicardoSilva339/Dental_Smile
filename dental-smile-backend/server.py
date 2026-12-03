@@ -75,14 +75,14 @@ ESCALA_BL_REFERENCIA = {
 }
 
 # ==============================================================================
-# PADRAO ENXUTO (~54 TOKENS) - TODOS OS DENTES SUPERIORES + CLAREAMENTO INFERIOR
+# PADRAO UNIVERSAL (~50 TOKENS) - TODOS OS DENTES (SUPERIORES E INFERIORES)
 # ==============================================================================
 BLOCO_INICIO_PADRAO = (
-    "Close all gaps between upper teeth, widen and slightly lengthen all upper teeth with"
+    "Close all gaps between all teeth, align, widen and slightly lengthen all teeth with"
 )
 
 BLOCO_FIM_PADRAO = (
-    "porcelain veneers, whiten lower teeth to match, natural enamel depth, incisal translucency, "
+    "porcelain veneers, natural enamel depth, incisal translucency, "
     "subtle opalescence, lifelike gloss, biomimetic dentistry. Keep original face."
 )
 
@@ -1118,7 +1118,7 @@ def process_smile():
         print(f"[ENTRADA RECEBIDA] Usuario: {api_key} | Device: {device_id or 'N/A'} | Cor: {selected_color.upper()} | Ref: {ref_info['tons']}")
         print(f"[DIMENSOES RAW] {raw_w}x{raw_h} ({raw_mp:.2f} MP) | Base64 bytes: {len(image_data)} B")
         print(f"[DIMENSOES PROC] {proc_w}x{proc_h} ({proc_mp:.2f} MP) | Target: 1424x1424 (2.03 MP)")
-        print(f"[PROMPT ENXUTO ~54 TOKENS] Seed: {seed_usada} | Prompt: {prompt_text}")
+        print(f"[PROMPT UNIVERSAL ~50 TOKENS] Seed: {seed_usada} | Prompt: {prompt_text}")
         print("=" * 64)
 
         buffered_orig_jpg = io.BytesIO()
