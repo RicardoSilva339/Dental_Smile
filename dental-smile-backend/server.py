@@ -74,15 +74,15 @@ ESCALA_BL_REFERENCIA = {
     'bl4': {'indices': [17, 19], 'tons': [SHADE_MAP[17], SHADE_MAP[19]]},
 }
 
-BLOCO_ESTRUTURA_E_DIASTEMAS = (
-    "Completely closed diastemas and no gaps between central incisors, lateral incisors, and canines, "
-    "snug interproximal tooth-to-tooth contact points across the dental arch, "
-    "larger fuller well-proportioned teeth with strong clinical presence and straight balanced alignment."
+# Blocos estruturais para fechar diastema central, clarear de verdade e impedir barba assimetrica
+BLOCO_DIASTEMA_E_DENTES = (
+    "Close the midline gap and diastema between the two upper central incisors so they touch cleanly in the center, "
+    "close interdental spaces with natural contact points, keep tooth length moderate and natural without excessive elongation."
 )
 
-BLOCO_PRESERVACAO_FACIAL = (
-    "Preserve original face, eyes, glasses, lips, gum line, and balanced natural skin lighting "
-    "without adding artificial brightness or exaggerating beard stubble."
+BLOCO_PELE_SEM_BARBA = (
+    "Keep the chin, jawline, and lower face smooth and clean with no new facial hair, no one-sided beard or stubble growth, "
+    "preserve original face, eyes, glasses, lips, and natural skin lighting."
 )
 
 # ==============================================================================
@@ -92,41 +92,37 @@ CONFIG_POR_COR = {
     'bl1': {
         'seed': 682198,
         'prompt': (
-            f"{BLOCO_ESTRUTURA_E_DIASTEMAS} "
-            "Extra bright clean white BL1 (0M1) tooth shade across upper and lower teeth, "
-            "natural enamel depth, subtle incisal translucency, lifelike gloss, realistic light reflection, "
-            "photorealistic dental photography. "
-            f"{BLOCO_PRESERVACAO_FACIAL}"
+            f"{BLOCO_DIASTEMA_E_DENTES} "
+            "Apply strong even whitening to BL1 (0M1) bright white porcelain tooth shade across teeth, "
+            "balanced enamel sheen, realistic dental photo. "
+            f"{BLOCO_PELE_SEM_BARBA}"
         ),
     },
     'bl2': {
         'seed': 682198,
         'prompt': (
-            f"{BLOCO_ESTRUTURA_E_DIASTEMAS} "
-            "Bright clean BL2 (0M2 / 1M1) tooth shade with clear visible whitening and even brightness, "
-            "natural enamel depth, subtle incisal translucency, lifelike gloss, realistic light reflection, "
-            "photorealistic dental photography. "
-            f"{BLOCO_PRESERVACAO_FACIAL}"
+            f"{BLOCO_DIASTEMA_E_DENTES} "
+            "Apply clear visible whitening to BL2 (0M2 / 1M1) bright clean white tooth shade across teeth, "
+            "removing yellow cast while keeping natural enamel texture and balanced sheen, realistic dental photo. "
+            f"{BLOCO_PELE_SEM_BARBA}"
         ),
     },
     'bl3': {
         'seed': 682198,
         'prompt': (
-            f"{BLOCO_ESTRUTURA_E_DIASTEMAS} "
-            "Clear bright BL3 (1M2 / 2M1) natural tooth shade with straight aligned teeth, "
-            "natural enamel depth, subtle incisal translucency, lifelike gloss, realistic light reflection, "
-            "photorealistic dental photography. "
-            f"{BLOCO_PRESERVACAO_FACIAL}"
+            f"{BLOCO_DIASTEMA_E_DENTES} "
+            "Apply visible whitening to BL3 (1M2 / 2M1) light clean tooth shade across teeth, "
+            "natural enamel texture and balanced sheen, realistic dental photo. "
+            f"{BLOCO_PELE_SEM_BARBA}"
         ),
     },
     'bl4': {
         'seed': 682198,
         'prompt': (
-            f"{BLOCO_ESTRUTURA_E_DIASTEMAS} "
-            "Soft natural ivory BL4 (3M2 / 3R1.5) tooth shade with balanced tooth width and closed gaps, "
-            "natural enamel depth, subtle incisal translucency, lifelike gloss, realistic light reflection, "
-            "photorealistic dental photography. "
-            f"{BLOCO_PRESERVACAO_FACIAL}"
+            f"{BLOCO_DIASTEMA_E_DENTES} "
+            "Apply natural light BL4 (3M2 / 3R1.5) tooth shade across teeth, "
+            "natural enamel texture and balanced sheen, realistic dental photo. "
+            f"{BLOCO_PELE_SEM_BARBA}"
         ),
     },
 }
