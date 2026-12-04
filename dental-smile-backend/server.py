@@ -74,42 +74,87 @@ ESCALA_BL_REFERENCIA = {
     'bl4': {'indices': [17, 19], 'tons': [SHADE_MAP[17], SHADE_MAP[19]]},
 }
 
+def normalizar_cor_bl(raw_color):
+    texto = str(raw_color or 'bl2').strip().lower()
+    for chave in ('bl1', 'bl2', 'bl3', 'bl4'):
+        if texto == chave or texto.startswith(f"{chave} ") or texto.startswith(f"{chave}-"):
+            return chave
+    return 'bl2'
+
 # ==============================================================================
-# PADRAO CALIBRADO (~61 TOKENS) - SEM "KEEP ORIGINAL FACE." + ARCADAS UNIFORMES
-# Seed memorizada de referencia: 682198
+# PROMPT ODONTOLOGICO REFINADO (2 MP) - FOCO NOS DENTES + PRESERVACAO TOTAL DO ROSTO
 # ==============================================================================
-BLOCO_INICIO_PADRAO = (
-    "Zero dark gaps, teeth touching tightly with closed diastema, wider teeth, "
-    "longer incisal edges for fuller tooth vertical tooth height and a balanced smile, "
-    "keep both upper and lower teeth visible and uniform with"
-)
+BLOCO_INICIO_PADRAO = """Dental smile design simulation.
+Modify teeth only.
+Restrict all modifications to visible teeth only.
+Close all diastemas completely.
+Eliminate all dark interdental spaces.
+Preserve facial anatomy exactly.
+Preserve lips, skin tone, and skin texture exactly.
+Preserve gingiva, nose, eyes, and beard exactly."""
 
-BLOCO_FIM_PADRAO = (
-    "porcelain veneers, natural enamel depth, incisal translucency, "
-    "subtle opalescence, lifelike gloss, biomimetic dentistry."
-)
+BLOCO_ACABAMENTO_PADRAO = """Maintain upper and lower teeth visibility.
+Natural enamel micro-texture.
+Subtle incisal translucency.
+Subtle opalescence.
+Lifelike high gloss ceramic finish.
+Biomimetic photorealistic dental treatment simulation."""
 
-def montar_prompt_padrao(descricao_cor):
-    return f"{BLOCO_INICIO_PADRAO} {descricao_cor} {BLOCO_FIM_PADRAO}"
+NEGATIVE_BLOCK = """Do not change gingival contour or gingival zeniths.
+Do not brighten skin, lips, or gingiva.
+No facial modifications.
+No lip modifications.
+No gingiva modifications.
+No skin modifications.
+No beard modifications.
+No hairstyle modifications.
+No expression changes.
+No camera angle changes."""
 
-CONFIG_POR_COR = {
-    'bl1': {
-        'seed': 682198,
-        'prompt': montar_prompt_padrao("uniform ultra-bright pure white BL1"),
-    },
-    'bl2': {
-        'seed': 682198,
-        'prompt': montar_prompt_padrao("uniform bright luminous white BL2"),
-    },
-    'bl3': {
-        'seed': 682198,
-        'prompt': montar_prompt_padrao("uniform natural bright white BL3"),
-    },
-    'bl4': {
-        'seed': 682198,
-        'prompt': montar_prompt_padrao("uniform warm natural ivory BL4"),
-    },
+PERFIL_POR_COR = {
+    'bl1': """Increase mesiodistal tooth width of upper anterior teeth.
+Extend incisal edge length of upper anterior teeth for balanced vertical height.
+Create highly aesthetic veneer proportions.
+Ultra bright bleach white porcelain veneers comparable to VITA Bleachedguide BL1, high value white, minimal yellow chroma.""",
+
+    'bl2': """Increase mesiodistal tooth width naturally.
+Extend incisal edge length naturally for balanced vertical tooth height.
+Create harmonious symmetric porcelain veneers.
+Bright bleach white porcelain veneers comparable to VITA Bleachedguide BL2, high brightness, natural translucency.""",
+
+    'bl3': """Increase mesiodistal tooth width moderately.
+Increase incisal edge length moderately for balanced proportions.
+Create natural symmetric porcelain veneers.
+Natural bright white porcelain veneers comparable to VITA Bleachedguide BL3, balanced value, subtle translucency.""",
+
+    'bl4': """Subtle mesiodistal width increase to close gaps cleanly.
+Minimal natural incisal edge refinement.
+Create conservative natural porcelain veneers.
+Warm natural ivory porcelain veneers comparable to VITA Bleachedguide BL4, soft brightness, natural appearance.""",
 }
+
+def montar_prompt_completo(selected_color):
+    cor_norm = normalizar_cor_bl(selected_color)
+    perfil = PERFIL_POR_COR.get(cor_norm) or PERFIL_POR_COR['bl2']
+    partes = [
+        BLOCO_INICIO_PADRAO.strip(),
+        perfil.strip(),
+        BLOCO_ACABAMENTO_PADRAO.strip(),
+        NEGATIVE_BLOCK.strip(),
+    ]
+    return "\n".join(partes)
+
+def obter_config_cor(selected_color, seed_override=None):
+    cor_norm = normalizar_cor_bl(selected_color)
+    prompt_text = montar_prompt_completo(cor_norm)
+    if seed_override is not None and str(seed_override).strip() != "":
+        try:
+            seed_usada = int(seed_override)
+        except (ValueError, TypeError):
+            seed_usada = random.randint(100000, 999999)
+    else:
+        seed_usada = random.randint(100000, 999999)
+    return cor_norm, prompt_text, seed_usada
 
 # Tabela oficial Mercado Pago (Taxa base vendedora: 4.98% | Acrescimos parcelado comprador 2x a 10x)
 TAXA_BASE_CARTAO = 0.0498
@@ -212,7 +257,7 @@ def init_db():
 
 init_db()
 
-print("Servidor iniciado com Flux 2 Pro (Sem 'Keep original face.' + Arcadas uniformes) + Mercado Pago")
+print("Servidor iniciado com Flux 2 Pro (2 MP + Prompt refinado + Normalizacao BL1-BL4) + Mercado Pago")
 
 def enviar_email_codigo(destinatario, nome, codigo, assunto="Codigo de Verificacao - Dental Smile"):
     if not RESEND_API_KEY:
@@ -333,13 +378,6 @@ def obter_dados_pagador(email, cpf_pagador, incluir_nome=True, email_override=No
         payer["last_name"] = sobrenome
 
     return payer
-
-def obter_config_cor(selected_color):
-    cfg = CONFIG_POR_COR.get(selected_color) or CONFIG_POR_COR['bl2']
-    prompt_text = cfg['prompt']
-    seed_cfg = cfg.get('seed')
-    seed_usada = seed_cfg if seed_cfg is not None else random.randint(100000, 999999)
-    return prompt_text, seed_usada
 
 def calcular_mp(width, height):
     return round((float(width) * float(height)) / 1_000_000.0, 2)
@@ -1056,6 +1094,7 @@ def process_smile():
     data = request.get_json(force=True, silent=True) or {}
     api_key = data.get('api_key', '').strip().lower()
     device_id = data.get('device_id', '').strip()
+    seed_override = data.get('seed')
 
     if not api_key:
         return jsonify({"success": False, "error": "Faca login e valide seu e-mail para simular."}), 401
@@ -1090,12 +1129,18 @@ def process_smile():
         return jsonify({"success": False, "error": "Creditos insuficientes."}), 403
 
     image_b64 = data.get('image')
-    selected_color = str(data.get('color') or 'bl2').strip().lower()
+    raw_color = data.get('color') or 'bl2'
 
     if not image_b64:
         cur.close()
         conn.close()
         return jsonify({"success": False, "error": "Nenhuma imagem enviada."}), 400
+
+    replicate_token = (os.environ.get("REPLICATE_API_TOKEN") or "").strip()
+    if not replicate_token:
+        cur.close()
+        conn.close()
+        return jsonify({"success": False, "error": "Token do Replicate nao configurado no servidor."}), 500
 
     try:
         t0 = time.time()
@@ -1109,7 +1154,7 @@ def process_smile():
         raw_w, raw_h = orig_image.size
         raw_mp = calcular_mp(raw_w, raw_h)
 
-        # Mantem a proporcao original sem esticar nem forcar 1424x1424
+        # Mantem a proporcao original sem esticar nem forcar dimensao fixa
         rgb_image = orig_image.convert("RGB")
         max_lado = 2048
         if max(rgb_image.size) > max_lado:
@@ -1118,14 +1163,14 @@ def process_smile():
         proc_w, proc_h = rgb_image.size
         proc_mp = calcular_mp(proc_w, proc_h)
 
-        ref_info = ESCALA_BL_REFERENCIA.get(selected_color, ESCALA_BL_REFERENCIA['bl2'])
-        prompt_text, seed_usada = obter_config_cor(selected_color)
+        cor_norm, prompt_text, seed_usada = obter_config_cor(raw_color, seed_override)
+        ref_info = ESCALA_BL_REFERENCIA.get(cor_norm, ESCALA_BL_REFERENCIA['bl2'])
 
         print("=" * 64)
-        print(f"[ENTRADA RECEBIDA] Usuario: {api_key} | Device: {device_id or 'N/A'} | Cor: {selected_color.upper()} | Ref: {ref_info['tons']}")
+        print(f"[ENTRADA RECEBIDA] Usuario: {api_key} | Device: {device_id or 'N/A'} | Cor: {cor_norm.upper()} (raw={raw_color}) | Ref: {ref_info['tons']}")
         print(f"[DIMENSOES RAW] {raw_w}x{raw_h} ({raw_mp:.2f} MP) | Base64 bytes: {len(raw_bytes)} B")
-        print(f"[DIMENSOES PROC] {proc_w}x{proc_h} ({proc_mp:.2f} MP) | Sem resize forcado")
-        print(f"[PROMPT CALIBRADO ~61 TOKENS] Seed: {seed_usada} | Prompt: {prompt_text}")
+        print(f"[DIMENSOES PROC] {proc_w}x{proc_h} ({proc_mp:.2f} MP) | Proporcao preservada")
+        print(f"[PROMPT REFINADO 2MP] Seed: {seed_usada} | Chars: {len(prompt_text)}\n{prompt_text}")
         print("=" * 64)
 
         buf_rep = io.BytesIO()
@@ -1133,7 +1178,6 @@ def process_smile():
         rep_jpg_bytes = buf_rep.getvalue()
         original_processed_b64 = base64.b64encode(rep_jpg_bytes).decode('utf-8')
 
-        replicate_token = os.environ.get("REPLICATE_API_TOKEN")
         headers = {
             "Authorization": f"Bearer {replicate_token}",
             "Content-Type": "application/json"
@@ -1183,7 +1227,7 @@ def process_smile():
         pred_data = response.json()
         pred_id = pred_data.get("id", "N/A")
         get_url = pred_data.get("urls", {}).get("get")
-        print(f"[REPLICATE IA] Prediction criada: id={pred_id} | status_inicial={pred_data.get('status')}")
+        print(f"[REPLICATE IA] Prediction criada: id={pred_id} | seed={seed_usada} | status_inicial={pred_data.get('status')}")
 
         if not get_url:
             raise Exception("URL de rastreio do Replicate nao retornada.")
@@ -1207,7 +1251,7 @@ def process_smile():
                 else:
                     image_url = output
                 ia_elapsed = time.time() - t_ia
-                print(f"[REPLICATE IA] Concluida em {ia_elapsed:.2f}s (poll #{idx_poll + 1}) | URL gerada: {str(image_url)[:80]}...")
+                print(f"[REPLICATE IA] Concluida em {ia_elapsed:.2f}s (poll #{idx_poll + 1}) | id={pred_id} | URL gerada: {str(image_url)[:80]}...")
                 break
             elif status in ["failed", "canceled"]:
                 raise Exception(f"Processamento da IA {status}: {poll_data.get('error')}")
@@ -1254,7 +1298,7 @@ def process_smile():
         conn.close()
 
         print("=" * 64)
-        print(f"[RESUMO SIMULACAO] Cor: {selected_color.upper()} | Seed: {seed_usada} | Entrada: {proc_w}x{proc_h} ({proc_mp:.2f}MP) -> IA Bruta: {raw_ai_w}x{raw_ai_h} ({raw_ai_mp:.2f}MP) -> Saida: {out_w}x{out_h} ({out_mp:.2f}MP) | Creditos restantes: {novo_saldo}")
+        print(f"[RESUMO SIMULACAO] Cor: {cor_norm.upper()} | Seed: {seed_usada} | Pred: {pred_id} | Entrada: {proc_w}x{proc_h} ({proc_mp:.2f}MP) -> IA Bruta: {raw_ai_w}x{raw_ai_h} ({raw_ai_mp:.2f}MP) -> Saida: {out_w}x{out_h} ({out_mp:.2f}MP) | Creditos restantes: {novo_saldo}")
         print("=" * 64)
 
         return jsonify({
