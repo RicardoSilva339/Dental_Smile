@@ -82,9 +82,13 @@ def normalizar_cor_bl(raw_color):
     return 'bl2'
 
 # ==============================================================================
-# PROMPT ODONTOLOGICO (2 MP) - LARGURA MESIODISTAL CONTROLADA + PERFIS BL1-BL4
+# PROMPT ODONTOLOGICO (2 MP) - ROSTO LISO SEM BARBA + FOCO NOS DENTES + BL1-BL4
 # ==============================================================================
-BLOCO_INICIO_PADRAO = """Dental smile design simulation.
+BLOCO_INICIO_PADRAO = """Clean-shaven face.
+No beard.
+No mustache.
+No stubble.
+
 Modify teeth only.
 Restrict all modifications to visible teeth only.
 
@@ -100,8 +104,7 @@ Eliminate all dark interdental spaces.
 Preserve facial anatomy exactly.
 Preserve lips exactly.
 Preserve gingiva exactly.
-Preserve skin texture exactly.
-Preserve existing facial hair exactly."""
+Preserve skin texture exactly."""
 
 BLOCO_ACABAMENTO_PADRAO = """Maintain upper and lower teeth visibility.
 Natural enamel micro-texture.
@@ -270,7 +273,7 @@ def init_db():
 
 init_db()
 
-print("Servidor iniciado com Flux 2 Pro (2 MP + Largura mesiodistal controlada + Perfis BL1-BL4) + Mercado Pago")
+print("Servidor iniciado com Flux 2 Pro (2 MP + Clean-shaven face + Foco nos dentes) + Mercado Pago")
 
 def enviar_email_codigo(destinatario, nome, codigo, assunto="Codigo de Verificacao - Dental Smile"):
     if not RESEND_API_KEY:
@@ -1183,7 +1186,7 @@ def process_smile():
         print(f"[ENTRADA RECEBIDA] Usuario: {api_key} | Device: {device_id or 'N/A'} | Cor: {cor_norm.upper()} (raw={raw_color}) | Ref: {ref_info['tons']}")
         print(f"[DIMENSOES RAW] {raw_w}x{raw_h} ({raw_mp:.2f} MP) | Base64 bytes: {len(raw_bytes)} B")
         print(f"[DIMENSOES PROC] {proc_w}x{proc_h} ({proc_mp:.2f} MP) | Proporcao preservada")
-        print(f"[PROMPT PRODUCAO 2MP] Seed: {seed_usada} | Chars: {len(prompt_text)}\n{prompt_text}")
+        print(f"[PROMPT CLEAN-SHAVEN 2MP] Seed: {seed_usada} | Chars: {len(prompt_text)}\n{prompt_text}")
         print("=" * 64)
 
         buf_rep = io.BytesIO()
