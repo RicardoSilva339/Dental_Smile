@@ -82,16 +82,26 @@ def normalizar_cor_bl(raw_color):
     return 'bl2'
 
 # ==============================================================================
-# PROMPT ODONTOLOGICO REFINADO (2 MP) - FOCO NOS DENTES + PRESERVACAO TOTAL DO ROSTO
+# PROMPT ODONTOLOGICO (2 MP) - LARGURA MESIODISTAL CONTROLADA + PERFIS BL1-BL4
 # ==============================================================================
 BLOCO_INICIO_PADRAO = """Dental smile design simulation.
 Modify teeth only.
 Restrict all modifications to visible teeth only.
+
+Preserve existing tooth positions.
+Preserve existing occlusion.
+
 Close all diastemas completely.
+Tight contact between central incisors.
+Zero gap between front teeth.
+
 Eliminate all dark interdental spaces.
+
 Preserve facial anatomy exactly.
-Preserve lips, skin tone, and skin texture exactly.
-Preserve gingiva, nose, eyes, and beard exactly."""
+Preserve lips exactly.
+Preserve gingiva exactly.
+Preserve skin texture exactly.
+Preserve existing facial hair exactly."""
 
 BLOCO_ACABAMENTO_PADRAO = """Maintain upper and lower teeth visibility.
 Natural enamel micro-texture.
@@ -100,29 +110,32 @@ Subtle opalescence.
 Lifelike high gloss ceramic finish.
 Biomimetic photorealistic dental treatment simulation."""
 
-NEGATIVE_BLOCK = """Do not change gingival contour or gingival zeniths.
-Do not brighten skin, lips, or gingiva.
+NEGATIVE_BLOCK = """Do not add facial hair.
+Do not modify facial hair.
+
+Do not change gingival contour.
+Do not change gingival zeniths.
+
 No facial modifications.
 No lip modifications.
 No gingiva modifications.
 No skin modifications.
-No beard modifications.
 No hairstyle modifications.
 No expression changes.
 No camera angle changes."""
 
 PERFIL_POR_COR = {
-    'bl1': """Increase mesiodistal tooth width of upper anterior teeth.
-Extend incisal edge length of upper anterior teeth for balanced vertical height.
+    'bl1': """Slight increase in mesiodistal tooth width when clinically necessary.
+Increase visible incisal display conservatively.
 Create highly aesthetic veneer proportions.
 Ultra bright bleach white porcelain veneers comparable to VITA Bleachedguide BL1, high value white, minimal yellow chroma.""",
 
-    'bl2': """Increase mesiodistal tooth width naturally.
+    'bl2': """Slight increase in mesiodistal tooth width when clinically necessary.
 Extend incisal edge length naturally for balanced vertical tooth height.
 Create harmonious symmetric porcelain veneers.
 Bright bleach white porcelain veneers comparable to VITA Bleachedguide BL2, high brightness, natural translucency.""",
 
-    'bl3': """Increase mesiodistal tooth width moderately.
+    'bl3': """Slight increase in mesiodistal tooth width when clinically necessary.
 Increase incisal edge length moderately for balanced proportions.
 Create natural symmetric porcelain veneers.
 Natural bright white porcelain veneers comparable to VITA Bleachedguide BL3, balanced value, subtle translucency.""",
@@ -257,7 +270,7 @@ def init_db():
 
 init_db()
 
-print("Servidor iniciado com Flux 2 Pro (2 MP + Prompt refinado + Normalizacao BL1-BL4) + Mercado Pago")
+print("Servidor iniciado com Flux 2 Pro (2 MP + Largura mesiodistal controlada + Perfis BL1-BL4) + Mercado Pago")
 
 def enviar_email_codigo(destinatario, nome, codigo, assunto="Codigo de Verificacao - Dental Smile"):
     if not RESEND_API_KEY:
@@ -1170,7 +1183,7 @@ def process_smile():
         print(f"[ENTRADA RECEBIDA] Usuario: {api_key} | Device: {device_id or 'N/A'} | Cor: {cor_norm.upper()} (raw={raw_color}) | Ref: {ref_info['tons']}")
         print(f"[DIMENSOES RAW] {raw_w}x{raw_h} ({raw_mp:.2f} MP) | Base64 bytes: {len(raw_bytes)} B")
         print(f"[DIMENSOES PROC] {proc_w}x{proc_h} ({proc_mp:.2f} MP) | Proporcao preservada")
-        print(f"[PROMPT REFINADO 2MP] Seed: {seed_usada} | Chars: {len(prompt_text)}\n{prompt_text}")
+        print(f"[PROMPT PRODUCAO 2MP] Seed: {seed_usada} | Chars: {len(prompt_text)}\n{prompt_text}")
         print("=" * 64)
 
         buf_rep = io.BytesIO()
