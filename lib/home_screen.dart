@@ -120,7 +120,7 @@ class _HomeScreenState extends State<HomeScreen>
     }
   }
 
-  // 🎁 Modal de Boas-Vindas convidando a ativar as 3 simulações gratuitas via cadastro
+  // 🎁 Modal de Boas-Vindas convidando a ativar 1 simulação gratuita via cadastro
   void _exibirPopupBoasVindas() {
     showDialog(
       context: context,
@@ -144,12 +144,12 @@ class _HomeScreenState extends State<HomeScreen>
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Ganhe 3 Simulações Gratuitas para testar o aplicativo agora mesmo em sua clínica!',
+              'Ganhe 1 Simulação Gratuita para testar o aplicativo agora mesmo em sua clínica!',
               style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Colors.black87),
             ),
             SizedBox(height: 12),
             Text(
-              '1. Crie sua conta rápida de dentista.\n2. Confirme o código de 6 dígitos enviado ao seu e-mail.\n3. Faça suas 3 simulações gratuitamente!',
+              '1. Crie sua conta rápida de dentista.\n2. Confirme o código de 6 dígitos enviado ao seu e-mail.\n3. Faça sua 1 simulação gratuitamente!',
               style: TextStyle(fontSize: 13, color: Colors.black54, height: 1.4),
             ),
           ],
@@ -213,7 +213,7 @@ class _HomeScreenState extends State<HomeScreen>
             ),
             const SizedBox(height: 8),
             const Text(
-              'Cadastre-se e confirme seu e-mail para liberar 3 simulações gratuitas!',
+              'Cadastre-se e confirme seu e-mail para liberar 1 simulação gratuita!',
               style: TextStyle(fontSize: 13, color: Colors.black54),
               textAlign: TextAlign.center,
             ),
@@ -229,7 +229,7 @@ class _HomeScreenState extends State<HomeScreen>
               ),
               icon: const Icon(Icons.person_add_alt_1),
               label: const Text(
-                'Criar Conta (Liberar 3 Simulações)',
+                'Criar Conta (Liberar 1 Simulação)',
                 style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
               ),
               onPressed: () async {
@@ -317,7 +317,7 @@ class _HomeScreenState extends State<HomeScreen>
             const SizedBox(width: 8),
             Expanded(
               child: Text(
-                estaLogado ? 'Créditos Esgotados' : 'Libere suas 3 Simulações',
+                estaLogado ? 'Créditos Esgotados' : 'Libere sua 1 Simulação',
                 style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
                 overflow: TextOverflow.ellipsis,
               ),
@@ -327,7 +327,7 @@ class _HomeScreenState extends State<HomeScreen>
         content: Text(
           estaLogado
               ? 'Você utilizou todas as suas simulações. Adquira um novo pacote na loja para continuar!'
-              : 'Suas 3 simulações gratuitas estão reservadas! Para desbloqueá-las, crie sua conta e confirme o código de 6 dígitos enviado para o seu e-mail.',
+              : 'Sua 1 simulação gratuita está reservada! Para desbloqueá-la, crie sua conta e confirme o código de 6 dígitos enviado para o seu e-mail.',
           style: const TextStyle(fontSize: 14, height: 1.4),
         ),
         actions: [
@@ -471,7 +471,7 @@ class _HomeScreenState extends State<HomeScreen>
                                       ),
                                       const SizedBox(width: 5),
                                       Text(
-                                        !estaLogado ? '3 CR' : '$_creditos CR',
+                                        !estaLogado ? '1 CR' : '$_creditos CR',
                                         style: TextStyle(
                                           color: !estaLogado
                                               ? Colors.white54
