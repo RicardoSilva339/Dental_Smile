@@ -6,8 +6,8 @@ import 'package:path_provider/path_provider.dart';
 import 'package:device_info_plus/device_info_plus.dart';
 
 class ApiService {
-  // Domínio oficial próprio com SSL configurado
-  static const String baseUrl = 'https://dentalsmile.ia.br';
+  // URL direta do backend Flask na Render (evita o 404 do GitHub Pages em dentalsmile.ia.br)
+  static const String baseUrl = 'https://dental-smile-backend.onrender.com';
 
   // Public Key ativa do Mercado Pago
   static const String mpPublicKey =
@@ -39,6 +39,8 @@ class ApiService {
       }
       return {'success': false, 'error': 'Resposta inesperada do servidor.'};
     } catch (_) {
+      final preview = corpo.length > 200 ? '${corpo.substring(0, 200)}...' : corpo;
+      debugPrint("Falha ao decodificar JSON. Trecho recebido: $preview");
       return {
         'success': false,
         'error': 'Resposta inválida do servidor (formato não JSON).',
@@ -128,6 +130,7 @@ class ApiService {
           'device_id': deviceId,
         }),
       );
+      debugPrint("LOGIN STATUS (${url.toString()}): ${response.statusCode}");
       return _decodificarJsonSeguro(response.body);
     } catch (e) {
       debugPrint("Erro no login: $e");
