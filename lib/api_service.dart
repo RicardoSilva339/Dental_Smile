@@ -6,8 +6,8 @@ import 'package:path_provider/path_provider.dart';
 import 'package:device_info_plus/device_info_plus.dart';
 
 class ApiService {
-  // URL direta do backend Flask na Render (evita o 404 do GitHub Pages em dentalsmile.ia.br)
-  static const String baseUrl = 'https://dental-smile-backend.onrender.com';
+  // Domínio principal onde o backend Flask está rodando na Render
+  static const String baseUrl = 'https://dentalsmile.ia.br';
 
   // Public Key ativa do Mercado Pago
   static const String mpPublicKey =
