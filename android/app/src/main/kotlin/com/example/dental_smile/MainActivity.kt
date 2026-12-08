@@ -1,4 +1,4 @@
-package com.example.dental_smile
+package br.ia.dentalsmile.app
 
 import io.flutter.embedding.android.FlutterActivity
 
