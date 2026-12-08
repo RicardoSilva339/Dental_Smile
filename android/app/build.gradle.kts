@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "com.example.dental_smile"
+    namespace = "br.ia.dentalsmile.app"
     compileSdk = 36
     ndkVersion = flutter.ndkVersion
 
@@ -15,7 +15,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.example.dental_smile"
+        applicationId = "br.ia.dentalsmile.app"
         minSdk = flutter.minSdkVersion
         targetSdk = 36
         versionCode = flutter.versionCode

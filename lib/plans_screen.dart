@@ -154,7 +154,7 @@ class _PlansScreenState extends State<PlansScreen> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    "Enviamos um código de 6 dígitos para:\n$email\n\nDigite-o abaixo para ativar sua conta e liberar suas 3 simulações gratuitas:",
+                    "Enviamos um código de 6 dígitos para:\n$email\n\nDigite-o abaixo para ativar sua conta (1 simulação gratuita para novos aparelhos):",
                     style: const TextStyle(fontSize: 13, color: Colors.black87),
                     textAlign: TextAlign.center,
                   ),
@@ -210,8 +210,8 @@ class _PlansScreenState extends State<PlansScreen> {
                     if (mounted) {
                       setState(() {});
                       ScaffoldMessenger.of(this.context).showSnackBar(
-                        const SnackBar(
-                          content: Text("E-mail confirmado! Seus 3 créditos gratuitos foram liberados. 🎉"),
+                        SnackBar(
+                          content: Text(res['message'] ?? "E-mail confirmado com sucesso! 🎉"),
                           backgroundColor: Colors.green,
                         ),
                       );
@@ -510,7 +510,7 @@ class _PlansScreenState extends State<PlansScreen> {
                 children: [
                   Text(
                     _modoCadastro
-                        ? "Cadastre-se e confirme seu e-mail para liberar suas 3 simulações gratuitas."
+                        ? "Cadastre-se e confirme seu e-mail para liberar 1 simulação gratuita em novo aparelho."
                         : "Digite seu e-mail e senha para acessar sua conta.",
                     style: const TextStyle(fontSize: 13, color: Colors.black54),
                   ),
@@ -1486,45 +1486,45 @@ class _PlansScreenState extends State<PlansScreen> {
 
               const SizedBox(height: 20),
 
-              // 1. PLANO INICIAL (10 Créditos - R$ 79,00)
+              // 1. PLANO INICIAL (10 Créditos - R$ 89,90)
               _buildPlanCard(
                 titulo: "Plano Inicial",
                 creditos: "10 Créditos",
-                preco: "R\$ 79,00",
-                detalhePreco: "R\$ 7,90 por simulação (Pix ou Cartão até 10x)",
+                preco: "R\$ 89,90",
+                detalhePreco: "R\$ 8,99 por simulação (Pix ou Cartão até 10x)",
                 descricao: "Ideal para uso ocasional e testes em consultas diárias.",
                 detalhesDispositivos: "Acesso liberado em 1 dispositivo (Uso individual).",
                 corCard: Colors.white,
                 isPopular: false,
-                onPressed: () => _comprarPlano(10, "Plano Inicial", "R\$ 79,00", "Acesso liberado em 1 dispositivo (Uso individual)."),
+                onPressed: () => _comprarPlano(10, "Plano Inicial", "R\$ 89,90", "Acesso liberado em 1 dispositivo (Uso individual)."),
               ),
               const SizedBox(height: 16),
 
-              // 2. PLANO PROFISSIONAL (30 Créditos - R$ 199,00)
+              // 2. PLANO PROFISSIONAL (30 Créditos - R$ 229,90)
               _buildPlanCard(
                 titulo: "Plano Profissional",
                 creditos: "30 Créditos",
-                preco: "R\$ 199,00",
-                detalhePreco: "R\$ 6,63 por simulação (Economia de 16% • Pix ou até 10x)",
+                preco: "R\$ 229,90",
+                detalhePreco: "R\$ 7,66 por simulação (Economia de 15% • Pix ou até 10x)",
                 descricao: "O plano preferido dos dentistas para uso recorrente na clínica.",
                 detalhesDispositivos: "Benefício incluso: Acesso liberado para até 2 dispositivos simultâneos usando o mesmo e-mail!",
                 corCard: Colors.indigo.shade50,
                 isPopular: true,
-                onPressed: () => _comprarPlano(30, "Plano Profissional", "R\$ 199,00", "Benefício incluso: Acesso liberado para até 2 dispositivos simultâneos usando o mesmo e-mail!"),
+                onPressed: () => _comprarPlano(30, "Plano Profissional", "R\$ 229,90", "Benefício incluso: Acesso liberado para até 2 dispositivos simultâneos usando o mesmo e-mail!"),
               ),
               const SizedBox(height: 16),
 
-              // 3. PLANO MASTER (100 Créditos - R$ 579,00)
+              // 3. PLANO MASTER (100 Créditos - R$ 669,90)
               _buildPlanCard(
                 titulo: "Plano Master",
                 creditos: "100 Créditos",
-                preco: "R\$ 579,00",
-                detalhePreco: "R\$ 5,79 por simulação (Melhor custo-benefício • Pix ou até 10x)",
+                preco: "R\$ 669,90",
+                detalhePreco: "R\$ 6,70 por simulação (Melhor custo-benefício • Pix ou até 10x)",
                 descricao: "Para clínicas de alto fluxo com múltiplos profissionais.",
                 detalhesDispositivos: "Benefício incluso: Acesso liberado para até 3 dispositivos simultâneos usando o mesmo e-mail!",
                 corCard: Colors.white,
                 isPopular: false,
-                onPressed: () => _comprarPlano(100, "Plano Master", "R\$ 579,00", "Benefício incluso: Acesso liberado para até 3 dispositivos simultâneos usando o mesmo e-mail!"),
+                onPressed: () => _comprarPlano(100, "Plano Master", "R\$ 669,90", "Benefício incluso: Acesso liberado para até 3 dispositivos simultâneos usando o mesmo e-mail!"),
               ),
             ],
           ),

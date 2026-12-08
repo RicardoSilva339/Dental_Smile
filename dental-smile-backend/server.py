@@ -19,6 +19,8 @@ def health_check():
 DATABASE_URL = os.environ.get("DATABASE_URL")
 RESEND_API_KEY = os.environ.get("RESEND_API_KEY")
 
+CREDITOS_INICIAIS_NOVO_APARELHO = 1
+
 mp_access_token = os.environ.get("MP_ACCESS_TOKEN", "").strip()
 if not mp_access_token:
     print("ATENCAO: MP_ACCESS_TOKEN nao foi encontrado nas variaveis de ambiente!")
@@ -29,9 +31,9 @@ sdk = mercadopago.SDK(mp_access_token)
 
 # Tabela oficial de pacotes comerciais em producao
 TABELA_PACOTES = {
-    '10': {'creditos': 10, 'valor': '79.00', 'titulo': 'Pacote 10 Creditos Dental Smile'},
-    '30': {'creditos': 30, 'valor': '199.00', 'titulo': 'Pacote 30 Creditos Dental Smile'},
-    '100': {'creditos': 100, 'valor': '579.00', 'titulo': 'Pacote 100 Creditos Dental Smile'}
+    '10': {'creditos': 10, 'valor': '89.90', 'titulo': 'Pacote 10 Creditos Dental Smile'},
+    '30': {'creditos': 30, 'valor': '229.90', 'titulo': 'Pacote 30 Creditos Dental Smile'},
+    '100': {'creditos': 100, 'valor': '669.90', 'titulo': 'Pacote 100 Creditos Dental Smile'}
 }
 
 # Referencia de tons (1 a 29) e faixas alvo para BL1-BL4 (Vita Bleach Guide)
@@ -248,6 +250,22 @@ def init_db():
         """)
 
         cur.execute("""
+            CREATE TABLE IF NOT EXISTS dispositivos_utilizados (
+                device_id VARCHAR(255) PRIMARY KEY,
+                primeiro_email VARCHAR(100),
+                registrado_em TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            );
+        """)
+
+        cur.execute("""
+            INSERT INTO dispositivos_utilizados (device_id, primeiro_email)
+            SELECT DISTINCT device_id, email_dentista
+            FROM dispositivos_ativos
+            WHERE device_id IS NOT NULL AND device_id <> ''
+            ON CONFLICT (device_id) DO NOTHING;
+        """)
+
+        cur.execute("""
             CREATE TABLE IF NOT EXISTS pedidos_mp (
                 id SERIAL PRIMARY KEY,
                 order_id VARCHAR(100) UNIQUE NOT NULL,
@@ -318,6 +336,13 @@ def enviar_email_codigo(destinatario, nome, codigo, assunto="Codigo de Verificac
 def validar_limite_dispositivo(cur, email, device_id, limite):
     if not device_id:
         return True, "OK"
+
+    if device_id not in ('unknown_device', 'unknown_ios'):
+        cur.execute("""
+            INSERT INTO dispositivos_utilizados (device_id, primeiro_email)
+            VALUES (%s, %s)
+            ON CONFLICT (device_id) DO NOTHING;
+        """, (device_id, email))
 
     cur.execute("SELECT id FROM dispositivos_ativos WHERE email_dentista = %s AND device_id = %s;", (email, device_id))
     if cur.fetchone():
@@ -481,11 +506,18 @@ def verify_email():
             conn.close()
             return jsonify({"success": False, "error": "Codigo incorreto. Verifique seu e-mail e tente novamente."}), 400
 
+        aparelho_ja_usado = False
+        if device_id and device_id not in ('unknown_device', 'unknown_ios'):
+            cur.execute("SELECT 1 FROM dispositivos_utilizados WHERE device_id = %s;", (device_id,))
+            aparelho_ja_usado = cur.fetchone() is not None
+
+        creditos_liberados = 0 if aparelho_ja_usado else CREDITOS_INICIAIS_NOVO_APARELHO
+
         cur.execute("""
             UPDATE usuarios
-            SET email_verificado = TRUE, codigo_verificacao = NULL, creditos = 3
+            SET email_verificado = TRUE, codigo_verificacao = NULL, creditos = %s
             WHERE id = %s;
-        """, (user_id,))
+        """, (creditos_liberados, user_id))
 
         if device_id:
             validar_limite_dispositivo(cur, email, device_id, limite_disp or 1)
@@ -494,12 +526,17 @@ def verify_email():
         cur.close()
         conn.close()
 
+        if creditos_liberados > 0:
+            msg_retorno = f"E-mail confirmado! Seu {creditos_liberados} credito gratuito foi liberado."
+        else:
+            msg_retorno = "E-mail confirmado! Este aparelho ja utilizou o aplicativo anteriormente e nao recebe novo credito gratuito."
+
         return jsonify({
             "success": True,
             "api_key": email,
             "nome": nome,
-            "creditos": 3,
-            "message": "E-mail confirmado! Seus 3 creditos gratuitos foram liberados."
+            "creditos": creditos_liberados,
+            "message": msg_retorno
         }), 200
     except Exception as e:
         return jsonify({"success": False, "error": str(e)}), 500
@@ -654,6 +691,12 @@ def reset_devices():
         cur.execute("DELETE FROM dispositivos_ativos WHERE email_dentista = %s;", (email,))
         if device_id_atual:
             cur.execute("INSERT INTO dispositivos_ativos (email_dentista, device_id) VALUES (%s, %s);", (email, device_id_atual))
+            if device_id_atual not in ('unknown_device', 'unknown_ios'):
+                cur.execute("""
+                    INSERT INTO dispositivos_utilizados (device_id, primeiro_email)
+                    VALUES (%s, %s)
+                    ON CONFLICT (device_id) DO NOTHING;
+                """, (device_id_atual, email))
         conn.commit()
         cur.close()
         conn.close()
@@ -1170,7 +1213,6 @@ def process_smile():
         raw_w, raw_h = orig_image.size
         raw_mp = calcular_mp(raw_w, raw_h)
 
-        # Mantem a proporcao original sem esticar nem forcar dimensao fixa
         rgb_image = orig_image.convert("RGB")
         max_lado = 2048
         if max(rgb_image.size) > max_lado:

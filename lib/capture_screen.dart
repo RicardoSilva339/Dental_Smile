@@ -968,7 +968,7 @@ class _VitaBleachGuideScreenState extends State<_VitaBleachGuideScreen> {
             const Padding(
               padding: EdgeInsets.symmetric(horizontal: 16, vertical: 10),
               child: Text(
-                'Ajuste com a pinça para focar o rosto dentro da máscara.',
+                'Ajuste com os dedos "pinça" para focar somente o rosto dentro da máscara, evitando sobras ao fundo.',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   color: Colors.white70,
@@ -1171,7 +1171,7 @@ class _ModalInstrucoesLeituraState extends State<_ModalInstrucoesLeitura>
             const _ItemDicaCompacta(
               icone: Icons.straighten,
               texto:
-                  'Distância de 40 a 60 cm para pegar o rosto inteiro (perto demais gera erro na simulação).',
+                  'Distância de 40 a 60 cm para pegar o rosto inteiro (minimizando sobra de objetos ao fundo).',
             ),
             const SizedBox(height: 9),
             const _ItemDicaCompacta(
