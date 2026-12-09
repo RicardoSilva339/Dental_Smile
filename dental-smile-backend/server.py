@@ -115,6 +115,13 @@ Subtle opalescence.
 Lifelike high gloss ceramic finish.
 Biomimetic photorealistic dental treatment simulation."""
 
+BLOCO_ACABAMENTO_BL1 = """Maintain upper and lower teeth visibility.
+Smooth high-value porcelain surface.
+Subtle incisal translucency.
+Subtle opalescence.
+Lifelike high gloss ceramic finish.
+Uniform high-brightness BL1 shade across upper and lower teeth."""
+
 NEGATIVE_BLOCK = """Do not add facial hair.
 Do not modify facial hair.
 
@@ -133,7 +140,12 @@ PERFIL_POR_COR = {
     'bl1': """Slight increase in mesiodistal tooth width when clinically necessary.
 Increase visible incisal display conservatively.
 Create highly aesthetic veneer proportions.
-Ultra bright bleach white porcelain veneers comparable to VITA Bleachedguide BL1, high value white, minimal yellow chroma.""",
+VITA Bleachedguide BL1 porcelain veneers.
+Maximum tooth value.
+Extremely bright white.
+Bleach shade BL1.
+Significantly brighter than natural enamel.
+Minimal chroma.""",
 
     'bl2': """Slight increase in mesiodistal tooth width when clinically necessary.
 Extend incisal edge length naturally for balanced vertical tooth height.
@@ -154,10 +166,11 @@ Warm natural ivory porcelain veneers comparable to VITA Bleachedguide BL4, soft 
 def montar_prompt_completo(selected_color):
     cor_norm = normalizar_cor_bl(selected_color)
     perfil = PERFIL_POR_COR.get(cor_norm) or PERFIL_POR_COR['bl2']
+    acabamento = BLOCO_ACABAMENTO_BL1 if cor_norm == 'bl1' else BLOCO_ACABAMENTO_PADRAO
     partes = [
         BLOCO_INICIO_PADRAO.strip(),
         perfil.strip(),
-        BLOCO_ACABAMENTO_PADRAO.strip(),
+        acabamento.strip(),
         NEGATIVE_BLOCK.strip(),
     ]
     return "\n".join(partes)
