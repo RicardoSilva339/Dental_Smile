@@ -17,7 +17,7 @@ app = Flask(__name__)
 # - Coloque um numero inteiro (ex: 111111, 222222, 333333) para travar a seed.
 # - Coloque None para voltar ao sorteio aleatorio automatico em producao.
 # ==============================================================================
-SEED_FIXA_TESTE = 111111
+SEED_FIXA_TESTE = 222222
 
 @app.route('/', methods=['GET', 'HEAD'])
 def health_check():
