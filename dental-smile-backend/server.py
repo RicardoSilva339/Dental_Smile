@@ -27,7 +27,7 @@ app = Flask(__name__)
 #    - Mude USAR_POOL_PREMIUM = True (o app passara a ler direto da tabela
 #      'seed_catalogo' no PostgreSQL com cache em memoria de 5 minutos)
 # ==============================================================================
-PROMPT_VERSION = "v1.0-curto-cirurgico"
+PROMPT_VERSION = "v1.1-calibracao-bl2-bl4"
 SEED_GOLD = 561870
 
 USAR_POOL_PREMIUM = False
@@ -99,7 +99,6 @@ def obter_ip_cliente():
     return request.remote_addr or "unknown_ip"
 
 def verificar_rate_limit(escopo, limite, janela_segundos, identificador_extra=""):
-    # Nota: quando REDIS_URL estiver ativo em multi-instancia, pode ser plugado aqui.
     agora = time.time()
     chave = f"{escopo}:{obter_ip_cliente()}:{identificador_extra}"
     fila = _RATE_BUCKETS[chave]
@@ -221,13 +220,13 @@ def normalizar_cor_bl(raw_color):
     return 'bl2'
 
 # ==============================================================================
-# PROMPT CURTO CIRURGICO CONGELADO (v1.0-curto-cirurgico | ~240 CARACTERES)
+# PROMPT CURTO CIRURGICO (v1.1-calibracao-bl2-bl4)
 # ==============================================================================
 DESCRICAO_COR_CURTA = {
     'bl1': "BL1 ultra bright white porcelain veneers.",
-    'bl2': "BL2 bright white porcelain veneers.",
-    'bl3': "BL3 natural bright white porcelain veneers.",
-    'bl4': "BL4 warm natural ivory porcelain veneers.",
+    'bl2': "BL2 light bright porcelain veneers, slightly softer and less bright than BL1.",
+    'bl3': "BL3 natural medium-light shade porcelain veneers, noticeably less bright than BL1.",
+    'bl4': "BL4 warm natural ivory porcelain veneers, soft natural shade, not stark white.",
 }
 
 def montar_prompt_completo(selected_color):
