@@ -13,11 +13,11 @@ from PIL import Image, ImageOps
 app = Flask(__name__)
 
 # ==============================================================================
-# CONTROLE RAPIDO DE SEED PARA TESTES
-# - Coloque um numero inteiro (ex: 111111, 222222, 333333) para travar a seed.
-# - Coloque None para voltar ao sorteio aleatorio automatico em producao.
+# CONTROLE DE SEED PARA TESTE COMPARATIVO (561870 = mesma seed do DS-106)
+# - Coloque None para voltar ao sorteio aleatorio automatico.
 # ==============================================================================
-SEED_FIXA_TESTE = 333333
+SEED_FIXA_TESTE = 561870
+SEEDS_BLOQUEADAS = {222222, 333333}
 
 @app.route('/', methods=['GET', 'HEAD'])
 def health_check():
@@ -91,93 +91,35 @@ def normalizar_cor_bl(raw_color):
     return 'bl2'
 
 # ==============================================================================
-# PROMPT ODONTOLOGICO (2 MP) - FECHAMENTO CENTRAL CONGELADO + BL1-BL4
+# PROMPT CURTO (~200 CARACTERES) - TESTE DE RESPOSTA DIRETA DO FLUX 2 PRO
 # ==============================================================================
-BLOCO_INICIO_PADRAO = """Close the central diastema completely.
-Extend the inner mesial edges of the two upper central incisors inward until they touch completely at the midline, filling the dark gap between them.
-Completely eliminate the visible dark line between upper central incisors.
-Zero gap between the two upper front teeth.
-No visible spaces between upper anterior teeth.
-Create continuous tight interproximal contacts across all front teeth.
-Eliminate all dark interdental spaces.
-
-Modify the teeth and fill the central midline gap with porcelain tooth structure.
-Allow restorative widening of the upper front teeth to close the central gap.
-Preserve existing occlusion.
-
-Clean-shaven face.
-No beard.
-No mustache.
-No stubble.
-
-Preserve facial anatomy exactly.
-Preserve lips exactly.
-Preserve gingiva around tooth necks.
-Preserve skin texture exactly."""
-
-BLOCO_ACABAMENTO_PADRAO = """Maintain upper and lower teeth visibility.
-Natural enamel micro-texture.
-Subtle incisal translucency.
-Subtle opalescence.
-Lifelike high gloss ceramic finish.
-Biomimetic photorealistic dental treatment simulation."""
-
-BLOCO_ACABAMENTO_BL1 = """Maintain upper and lower teeth visibility.
-Smooth high-value porcelain surface.
-Subtle incisal translucency.
-Subtle opalescence.
-Lifelike high gloss ceramic finish.
-Uniform high-brightness BL1 shade across upper and lower teeth."""
-
-NEGATIVE_BLOCK = """Do not leave any gap between the two central incisors.
-Do not add facial hair.
-Do not modify facial hair.
-
-No facial modifications.
-No lip modifications.
-No skin modifications.
-No hairstyle modifications.
-No expression changes.
-No camera angle changes."""
-
-PERFIL_POR_COR = {
-    'bl1': """Increase mesiodistal tooth width as required to achieve complete diastema closure.
-Increase visible incisal display conservatively.
-Create highly aesthetic veneer proportions.
-VITA Bleachedguide BL1 porcelain veneers.
-Maximum tooth value.
-Extremely bright white.
-Bleach shade BL1.
-Significantly brighter than natural enamel.
-Minimal chroma.""",
-
-    'bl2': """Increase mesiodistal tooth width as required to achieve complete diastema closure.
-Extend incisal edge length naturally for balanced vertical tooth height.
-Create harmonious symmetric porcelain veneers.
-Bright bleach white porcelain veneers comparable to VITA Bleachedguide BL2, high brightness, natural translucency.""",
-
-    'bl3': """Increase mesiodistal tooth width as required to achieve complete diastema closure.
-Increase incisal edge length moderately for balanced proportions.
-Create natural symmetric porcelain veneers.
-Natural bright white porcelain veneers comparable to VITA Bleachedguide BL3, balanced value, subtle translucency.""",
-
-    'bl4': """Increase mesiodistal tooth width conservatively as required to achieve complete diastema closure.
-Minimal natural incisal edge refinement.
-Create conservative natural porcelain veneers.
-Warm natural ivory porcelain veneers comparable to VITA Bleachedguide BL4, soft brightness, natural appearance.""",
+DESCRICAO_COR_CURTA = {
+    'bl1': "BL1 ultra bright white porcelain veneers.",
+    'bl2': "BL2 bright white porcelain veneers.",
+    'bl3': "BL3 natural bright white porcelain veneers.",
+    'bl4': "BL4 warm natural ivory porcelain veneers.",
 }
 
 def montar_prompt_completo(selected_color):
     cor_norm = normalizar_cor_bl(selected_color)
-    perfil = PERFIL_POR_COR.get(cor_norm) or PERFIL_POR_COR['bl2']
-    acabamento = BLOCO_ACABAMENTO_BL1 if cor_norm == 'bl1' else BLOCO_ACABAMENTO_PADRAO
-    partes = [
-        BLOCO_INICIO_PADRAO.strip(),
-        perfil.strip(),
-        acabamento.strip(),
-        NEGATIVE_BLOCK.strip(),
-    ]
-    return "\n".join(partes)
+    cor_linha = DESCRICAO_COR_CURTA.get(cor_norm, DESCRICAO_COR_CURTA['bl2'])
+    return f"""Dental veneer simulation.
+
+Close all visible diastemas.
+Create ideal interproximal contacts.
+{cor_linha}
+
+Modify visible teeth only.
+
+Preserve face.
+Preserve lips.
+Preserve gingiva."""
+
+def sortear_seed_segura():
+    while True:
+        candidata = random.randint(100000, 999999)
+        if candidata not in SEEDS_BLOQUEADAS:
+            return candidata
 
 def obter_config_cor(selected_color, seed_override=None):
     cor_norm = normalizar_cor_bl(selected_color)
@@ -186,11 +128,11 @@ def obter_config_cor(selected_color, seed_override=None):
         try:
             seed_usada = int(seed_override)
         except (ValueError, TypeError):
-            seed_usada = SEED_FIXA_TESTE if SEED_FIXA_TESTE is not None else random.randint(100000, 999999)
+            seed_usada = SEED_FIXA_TESTE if SEED_FIXA_TESTE is not None else sortear_seed_segura()
     elif SEED_FIXA_TESTE is not None:
         seed_usada = int(SEED_FIXA_TESTE)
     else:
-        seed_usada = random.randint(100000, 999999)
+        seed_usada = sortear_seed_segura()
     return cor_norm, prompt_text, seed_usada
 
 # Tabela oficial Mercado Pago (Taxa base vendedora: 4.98% | Acrescimos parcelado comprador 2x a 10x)
@@ -310,7 +252,7 @@ def init_db():
 
 init_db()
 
-print("Servidor iniciado com Flux 2 Pro (2 MP + Fechamento central congelado + BL1-BL4) + Mercado Pago")
+print("Servidor iniciado com Flux 2 Pro (2 MP + Prompt Curto ~200 chars + BL1-BL4) + Mercado Pago")
 
 def enviar_email_codigo(destinatario, nome, codigo, assunto="Codigo de Verificacao - Dental Smile"):
     if not RESEND_API_KEY:
@@ -1247,7 +1189,7 @@ def process_smile():
         print(f"[ENTRADA RECEBIDA] Usuario: {api_key} | Device: {device_id or 'N/A'} | Cor: {cor_norm.upper()} (raw={raw_color}) | Ref: {ref_info['tons']}")
         print(f"[DIMENSOES RAW] {raw_w}x{raw_h} ({raw_mp:.2f} MP) | Base64 bytes: {len(raw_bytes)} B")
         print(f"[DIMENSOES PROC] {proc_w}x{proc_h} ({proc_mp:.2f} MP) | Proporcao preservada")
-        print(f"[PROMPT FECHAMENTO CENTRAL 2MP] Seed: {seed_usada} | Chars: {len(prompt_text)}\n{prompt_text}")
+        print(f"[PROMPT CURTO 2MP] Seed: {seed_usada} | Chars: {len(prompt_text)}\n{prompt_text}")
         print("=" * 64)
 
         buf_rep = io.BytesIO()
