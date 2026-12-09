@@ -84,36 +84,28 @@ def normalizar_cor_bl(raw_color):
     return 'bl2'
 
 # ==============================================================================
-# PROMPT ODONTOLOGICO (2 MP) - ROSTO LISO SEM BARBA + FOCO NOS DENTES + BL1-BL4
+# PROMPT ODONTOLOGICO (2 MP) - FECHAMENTO CENTRAL CONGELADO + BL1-BL4
 # ==============================================================================
-BLOCO_INICIO_PADRAO = """Clean-shaven face.
+BLOCO_INICIO_PADRAO = """Close the central diastema completely.
+Extend the inner mesial edges of the two upper central incisors inward until they touch completely at the midline, filling the dark gap between them.
+Completely eliminate the visible dark line between upper central incisors.
+Zero gap between the two upper front teeth.
+No visible spaces between upper anterior teeth.
+Create continuous tight interproximal contacts across all front teeth.
+Eliminate all dark interdental spaces.
+
+Modify the teeth and fill the central midline gap with porcelain tooth structure.
+Allow restorative widening of the upper front teeth to close the central gap.
+Preserve existing occlusion.
+
+Clean-shaven face.
 No beard.
 No mustache.
 No stubble.
 
-Modify teeth only.
-Restrict all modifications to visible teeth only.
-
-Diastema closure is the primary treatment objective.
-Close all diastemas completely.
-Fully eliminate anterior spacing.
-Create continuous interproximal contacts.
-No visible spaces between upper anterior teeth.
-Tight contact between central incisors.
-Close gaps between upper central and lateral incisors.
-Eliminate dark spaces between upper anterior teeth.
-Zero gap between front teeth.
-Eliminate all dark interdental spaces.
-
-Preserve overall tooth positions.
-Preserve existing occlusion.
-
-Allow restorative closure of diastemas.
-Allow conservative modification of tooth contours when necessary to close spaces.
-
 Preserve facial anatomy exactly.
 Preserve lips exactly.
-Preserve gingiva exactly.
+Preserve gingiva around tooth necks.
 Preserve skin texture exactly."""
 
 BLOCO_ACABAMENTO_PADRAO = """Maintain upper and lower teeth visibility.
@@ -130,15 +122,12 @@ Subtle opalescence.
 Lifelike high gloss ceramic finish.
 Uniform high-brightness BL1 shade across upper and lower teeth."""
 
-NEGATIVE_BLOCK = """Do not add facial hair.
+NEGATIVE_BLOCK = """Do not leave any gap between the two central incisors.
+Do not add facial hair.
 Do not modify facial hair.
-
-Do not change gingival contour.
-Do not change gingival zeniths.
 
 No facial modifications.
 No lip modifications.
-No gingiva modifications.
 No skin modifications.
 No hairstyle modifications.
 No expression changes.
@@ -312,7 +301,7 @@ def init_db():
 
 init_db()
 
-print("Servidor iniciado com Flux 2 Pro (2 MP + Clean-shaven face + Foco nos dentes) + Mercado Pago")
+print("Servidor iniciado com Flux 2 Pro (2 MP + Fechamento central congelado + BL1-BL4) + Mercado Pago")
 
 def enviar_email_codigo(destinatario, nome, codigo, assunto="Codigo de Verificacao - Dental Smile"):
     if not RESEND_API_KEY:
@@ -1249,7 +1238,7 @@ def process_smile():
         print(f"[ENTRADA RECEBIDA] Usuario: {api_key} | Device: {device_id or 'N/A'} | Cor: {cor_norm.upper()} (raw={raw_color}) | Ref: {ref_info['tons']}")
         print(f"[DIMENSOES RAW] {raw_w}x{raw_h} ({raw_mp:.2f} MP) | Base64 bytes: {len(raw_bytes)} B")
         print(f"[DIMENSOES PROC] {proc_w}x{proc_h} ({proc_mp:.2f} MP) | Proporcao preservada")
-        print(f"[PROMPT CLEAN-SHAVEN 2MP] Seed: {seed_usada} | Chars: {len(prompt_text)}\n{prompt_text}")
+        print(f"[PROMPT FECHAMENTO CENTRAL 2MP] Seed: {seed_usada} | Chars: {len(prompt_text)}\n{prompt_text}")
         print("=" * 64)
 
         buf_rep = io.BytesIO()
