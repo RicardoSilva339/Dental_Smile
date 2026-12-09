@@ -13,7 +13,7 @@ from PIL import Image, ImageOps
 app = Flask(__name__)
 
 # ==============================================================================
-# CONTROLE DE SEED PARA TESTE COMPARATIVO (561870 = mesma seed do DS-106)
+# CONTROLE DE SEED PARA TESTE COMPARATIVO (561870 = mesma seed do DS-106 / DS-111)
 # - Coloque None para voltar ao sorteio aleatorio automatico.
 # ==============================================================================
 SEED_FIXA_TESTE = 561870
@@ -91,7 +91,7 @@ def normalizar_cor_bl(raw_color):
     return 'bl2'
 
 # ==============================================================================
-# PROMPT CURTO (~200 CARACTERES) - TESTE DE RESPOSTA DIRETA DO FLUX 2 PRO
+# PROMPT CURTO CIRURGICO (~240 CARACTERES) + BL1-BL4
 # ==============================================================================
 DESCRICAO_COR_CURTA = {
     'bl1': "BL1 ultra bright white porcelain veneers.",
@@ -107,6 +107,8 @@ def montar_prompt_completo(selected_color):
 
 Close all visible diastemas.
 Create ideal interproximal contacts.
+No visible gap between upper central incisors.
+
 {cor_linha}
 
 Modify visible teeth only.
@@ -252,7 +254,7 @@ def init_db():
 
 init_db()
 
-print("Servidor iniciado com Flux 2 Pro (2 MP + Prompt Curto ~200 chars + BL1-BL4) + Mercado Pago")
+print("Servidor iniciado com Flux 2 Pro (2 MP + Prompt Curto Cirurgico ~240 chars + BL1-BL4) + Mercado Pago")
 
 def enviar_email_codigo(destinatario, nome, codigo, assunto="Codigo de Verificacao - Dental Smile"):
     if not RESEND_API_KEY:
@@ -1189,7 +1191,7 @@ def process_smile():
         print(f"[ENTRADA RECEBIDA] Usuario: {api_key} | Device: {device_id or 'N/A'} | Cor: {cor_norm.upper()} (raw={raw_color}) | Ref: {ref_info['tons']}")
         print(f"[DIMENSOES RAW] {raw_w}x{raw_h} ({raw_mp:.2f} MP) | Base64 bytes: {len(raw_bytes)} B")
         print(f"[DIMENSOES PROC] {proc_w}x{proc_h} ({proc_mp:.2f} MP) | Proporcao preservada")
-        print(f"[PROMPT CURTO 2MP] Seed: {seed_usada} | Chars: {len(prompt_text)}\n{prompt_text}")
+        print(f"[PROMPT CURTO CIRURGICO 2MP] Seed: {seed_usada} | Chars: {len(prompt_text)}\n{prompt_text}")
         print("=" * 64)
 
         buf_rep = io.BytesIO()
