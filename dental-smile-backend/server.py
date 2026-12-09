@@ -94,14 +94,22 @@ No stubble.
 Modify teeth only.
 Restrict all modifications to visible teeth only.
 
-Preserve existing tooth positions.
+Diastema closure is the primary treatment objective.
+Close all diastemas completely.
+Fully eliminate anterior spacing.
+Create continuous interproximal contacts.
+No visible spaces between upper anterior teeth.
+Tight contact between central incisors.
+Close gaps between upper central and lateral incisors.
+Eliminate dark spaces between upper anterior teeth.
+Zero gap between front teeth.
+Eliminate all dark interdental spaces.
+
+Preserve overall tooth positions.
 Preserve existing occlusion.
 
-Close all diastemas completely.
-Tight contact between central incisors.
-Zero gap between front teeth.
-
-Eliminate all dark interdental spaces.
+Allow restorative closure of diastemas.
+Allow conservative modification of tooth contours when necessary to close spaces.
 
 Preserve facial anatomy exactly.
 Preserve lips exactly.
@@ -137,7 +145,7 @@ No expression changes.
 No camera angle changes."""
 
 PERFIL_POR_COR = {
-    'bl1': """Slight increase in mesiodistal tooth width when clinically necessary.
+    'bl1': """Increase mesiodistal tooth width as required to achieve complete diastema closure.
 Increase visible incisal display conservatively.
 Create highly aesthetic veneer proportions.
 VITA Bleachedguide BL1 porcelain veneers.
@@ -147,17 +155,17 @@ Bleach shade BL1.
 Significantly brighter than natural enamel.
 Minimal chroma.""",
 
-    'bl2': """Slight increase in mesiodistal tooth width when clinically necessary.
+    'bl2': """Increase mesiodistal tooth width as required to achieve complete diastema closure.
 Extend incisal edge length naturally for balanced vertical tooth height.
 Create harmonious symmetric porcelain veneers.
 Bright bleach white porcelain veneers comparable to VITA Bleachedguide BL2, high brightness, natural translucency.""",
 
-    'bl3': """Slight increase in mesiodistal tooth width when clinically necessary.
+    'bl3': """Increase mesiodistal tooth width as required to achieve complete diastema closure.
 Increase incisal edge length moderately for balanced proportions.
 Create natural symmetric porcelain veneers.
 Natural bright white porcelain veneers comparable to VITA Bleachedguide BL3, balanced value, subtle translucency.""",
 
-    'bl4': """Subtle mesiodistal width increase to close gaps cleanly.
+    'bl4': """Increase mesiodistal tooth width conservatively as required to achieve complete diastema closure.
 Minimal natural incisal edge refinement.
 Create conservative natural porcelain veneers.
 Warm natural ivory porcelain veneers comparable to VITA Bleachedguide BL4, soft brightness, natural appearance.""",
