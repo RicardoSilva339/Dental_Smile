@@ -12,6 +12,13 @@ from PIL import Image, ImageOps
 
 app = Flask(__name__)
 
+# ==============================================================================
+# CONTROLE RAPIDO DE SEED PARA TESTES
+# - Coloque um numero inteiro (ex: 111111, 222222, 333333) para travar a seed.
+# - Coloque None para voltar ao sorteio aleatorio automatico em producao.
+# ==============================================================================
+SEED_FIXA_TESTE = 111111
+
 @app.route('/', methods=['GET', 'HEAD'])
 def health_check():
     return "Dental Smile Backend OK", 200
@@ -179,7 +186,9 @@ def obter_config_cor(selected_color, seed_override=None):
         try:
             seed_usada = int(seed_override)
         except (ValueError, TypeError):
-            seed_usada = random.randint(100000, 999999)
+            seed_usada = SEED_FIXA_TESTE if SEED_FIXA_TESTE is not None else random.randint(100000, 999999)
+    elif SEED_FIXA_TESTE is not None:
+        seed_usada = int(SEED_FIXA_TESTE)
     else:
         seed_usada = random.randint(100000, 999999)
     return cor_norm, prompt_text, seed_usada
