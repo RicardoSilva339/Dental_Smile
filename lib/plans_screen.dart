@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:dental_smile/api_service.dart';
-import 'background.dart';
 
 class PlansScreen extends StatefulWidget {
   final bool abrirCadastroDireto;
@@ -32,7 +31,8 @@ class _PlansScreenState extends State<PlansScreen> {
     super.initState();
     _carregarEmailSalvo();
 
-    if ((widget.abrirCadastroDireto || widget.abrirLoginDireto) && !_usuarioEstaLogado()) {
+    if ((widget.abrirCadastroDireto || widget.abrirLoginDireto) &&
+        !_usuarioEstaLogado()) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         setState(() {
           _modoCadastro = widget.abrirCadastroDireto;
@@ -52,7 +52,8 @@ class _PlansScreenState extends State<PlansScreen> {
   }
 
   bool _emailEhValido(String email) {
-    final emailRegExp = RegExp(r"^[a-zA-Z0-9.a-zA-Z0-9.!#$%&'*+-/=?^_`{|}~]+@[a-zA-Z0-9]+\.[a-zA-Z]+");
+    final emailRegExp = RegExp(
+        r"^[a-zA-Z0-9.a-zA-Z0-9.!#$%&'*+-/=?^_`{|}~]+@[a-zA-Z0-9]+\.[a-zA-Z]+");
     return emailRegExp.hasMatch(email);
   }
 
@@ -106,7 +107,8 @@ class _PlansScreenState extends State<PlansScreen> {
     }
   }
 
-  Future<void> _registrarHistoricoCompra(String nomePlano, int creditos, String preco) async {
+  Future<void> _registrarHistoricoCompra(
+      String nomePlano, int creditos, String preco) async {
     final boxCompras = Hive.box('box_compras');
     final emailAtual = _obterApiKeyAtual();
     final agora = DateTime.now();
@@ -118,13 +120,14 @@ class _PlansScreenState extends State<PlansScreen> {
       'creditos': creditos,
       'preco': preco,
       'dataIso': agora.toIso8601String(),
-      'dataFormatada': "${agora.day.toString().padLeft(2, '0')}/${agora.month.toString().padLeft(2, '0')}/${agora.year} às ${agora.hour.toString().padLeft(2, '0')}:${agora.minute.toString().padLeft(2, '0')}",
+      'dataFormatada':
+      "${agora.day.toString().padLeft(2, '0')}/${agora.month.toString().padLeft(2, '0')}/${agora.year} às ${agora.hour.toString().padLeft(2, '0')}:${agora.minute.toString().padLeft(2, '0')}",
     };
 
     await boxCompras.add(novaCompra);
   }
 
-  // 📧 MODAL DE VERIFICAÇÃO DO CÓDIGO OTP DE 6 DÍGITOS
+  // MODAL DE VERIFICAÇÃO DO CÓDIGO OTP DE 6 DÍGITOS
   Future<bool> _exibirDialogoVerificacaoOtp(String email) async {
     final TextEditingController codigoController = TextEditingController();
     bool verificadoComSucesso = false;
@@ -136,7 +139,8 @@ class _PlansScreenState extends State<PlansScreen> {
       builder: (ctx) => StatefulBuilder(
         builder: (modalContext, setModalState) {
           return AlertDialog(
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+            shape:
+            RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
             title: const Row(
               children: [
                 Icon(Icons.mark_email_read_outlined, color: Color(0xFF5C6BC0)),
@@ -164,11 +168,15 @@ class _PlansScreenState extends State<PlansScreen> {
                     keyboardType: TextInputType.number,
                     maxLength: 6,
                     textAlign: TextAlign.center,
-                    style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold, letterSpacing: 8),
+                    style: const TextStyle(
+                        fontSize: 24,
+                        fontWeight: FontWeight.bold,
+                        letterSpacing: 8),
                     decoration: InputDecoration(
                       hintText: "000000",
                       counterText: "",
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                      border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12)),
                     ),
                   ),
                 ],
@@ -177,13 +185,15 @@ class _PlansScreenState extends State<PlansScreen> {
             actions: [
               TextButton(
                 onPressed: carregando ? null : () => Navigator.pop(ctx),
-                child: const Text("Cancelar", style: TextStyle(color: Colors.grey)),
+                child: const Text("Cancelar",
+                    style: TextStyle(color: Colors.grey)),
               ),
               ElevatedButton(
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFF5C6BC0),
                   foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10)),
                 ),
                 onPressed: carregando
                     ? null
@@ -191,17 +201,21 @@ class _PlansScreenState extends State<PlansScreen> {
                   final codigo = codigoController.text.trim();
                   if (codigo.length != 6) {
                     ScaffoldMessenger.of(this.context).showSnackBar(
-                      const SnackBar(content: Text("Digite os 6 dígitos enviados ao seu e-mail.")),
+                      const SnackBar(
+                          content: Text(
+                              "Digite os 6 dígitos enviados ao seu e-mail.")),
                     );
                     return;
                   }
 
                   setModalState(() => carregando = true);
-                  final res = await ApiService.verifyEmail(email: email, codigo: codigo);
+                  final res = await ApiService.verifyEmail(
+                      email: email, codigo: codigo);
 
                   if (res['success'] == true) {
                     final boxUser = Hive.box('box_usuario');
-                    await boxUser.put('nome', res['nome'] ?? _nomeController.text.trim());
+                    await boxUser.put('nome',
+                        res['nome'] ?? _nomeController.text.trim());
                     await boxUser.put('email', email);
                     await boxUser.put('is_registrado', true);
 
@@ -211,7 +225,8 @@ class _PlansScreenState extends State<PlansScreen> {
                       setState(() {});
                       ScaffoldMessenger.of(this.context).showSnackBar(
                         SnackBar(
-                          content: Text(res['message'] ?? "E-mail confirmado com sucesso! 🎉"),
+                          content: Text(res['message'] ??
+                              "E-mail confirmado com sucesso!"),
                           backgroundColor: Colors.green,
                         ),
                       );
@@ -223,7 +238,8 @@ class _PlansScreenState extends State<PlansScreen> {
                     if (mounted) {
                       ScaffoldMessenger.of(this.context).showSnackBar(
                         SnackBar(
-                          content: Text(res['error'] ?? "Código incorreto."),
+                          content:
+                          Text(res['error'] ?? "Código incorreto."),
                           backgroundColor: Colors.red,
                         ),
                       );
@@ -231,8 +247,13 @@ class _PlansScreenState extends State<PlansScreen> {
                   }
                 },
                 child: carregando
-                    ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-                    : const Text("Validar Código", style: TextStyle(fontWeight: FontWeight.bold)),
+                    ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(
+                        color: Colors.white, strokeWidth: 2))
+                    : const Text("Validar Código",
+                    style: TextStyle(fontWeight: FontWeight.bold)),
               ),
             ],
           );
@@ -243,9 +264,10 @@ class _PlansScreenState extends State<PlansScreen> {
     return verificadoComSucesso;
   }
 
-  // 🔑 MODAL DE RECUPERAÇÃO DE SENHA
+  // MODAL DE RECUPERAÇÃO DE SENHA
   Future<void> _exibirDialogoRecuperarSenha() async {
-    final TextEditingController emailRecController = TextEditingController(text: _emailController.text.trim());
+    final TextEditingController emailRecController =
+    TextEditingController(text: _emailController.text.trim());
     final TextEditingController codigoRecController = TextEditingController();
     final TextEditingController novaSenhaController = TextEditingController();
 
@@ -258,7 +280,8 @@ class _PlansScreenState extends State<PlansScreen> {
       builder: (ctx) => StatefulBuilder(
         builder: (modalContext, setModalState) {
           return AlertDialog(
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+            shape:
+            RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
             title: const Row(
               children: [
                 Icon(Icons.lock_reset, color: Color(0xFF5C6BC0)),
@@ -288,7 +311,8 @@ class _PlansScreenState extends State<PlansScreen> {
                     keyboardType: TextInputType.emailAddress,
                     decoration: InputDecoration(
                       labelText: "E-mail Cadastrado",
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                      border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12)),
                       isDense: true,
                     ),
                   ),
@@ -301,7 +325,8 @@ class _PlansScreenState extends State<PlansScreen> {
                       decoration: InputDecoration(
                         labelText: "Código de 6 Dígitos",
                         counterText: "",
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                        border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12)),
                         isDense: true,
                       ),
                     ),
@@ -311,7 +336,8 @@ class _PlansScreenState extends State<PlansScreen> {
                       obscureText: true,
                       decoration: InputDecoration(
                         labelText: "Nova Senha",
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                        border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12)),
                         isDense: true,
                       ),
                     ),
@@ -322,13 +348,15 @@ class _PlansScreenState extends State<PlansScreen> {
             actions: [
               TextButton(
                 onPressed: carregando ? null : () => Navigator.pop(ctx),
-                child: const Text("Cancelar", style: TextStyle(color: Colors.grey)),
+                child: const Text("Cancelar",
+                    style: TextStyle(color: Colors.grey)),
               ),
               ElevatedButton(
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFF5C6BC0),
                   foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10)),
                 ),
                 onPressed: carregando
                     ? null
@@ -336,14 +364,16 @@ class _PlansScreenState extends State<PlansScreen> {
                   final email = emailRecController.text.trim();
                   if (!_emailEhValido(email)) {
                     ScaffoldMessenger.of(this.context).showSnackBar(
-                      const SnackBar(content: Text("Informe um e-mail válido.")),
+                      const SnackBar(
+                          content: Text("Informe um e-mail válido.")),
                     );
                     return;
                   }
 
                   if (!codigoEnviado) {
                     setModalState(() => carregando = true);
-                    final res = await ApiService.forgotPassword(email: email);
+                    final res =
+                    await ApiService.forgotPassword(email: email);
                     if (modalContext.mounted) {
                       setModalState(() => carregando = false);
                     }
@@ -355,7 +385,8 @@ class _PlansScreenState extends State<PlansScreen> {
                       if (mounted) {
                         ScaffoldMessenger.of(this.context).showSnackBar(
                           const SnackBar(
-                            content: Text("Código enviado para o seu e-mail!"),
+                            content: Text(
+                                "Código enviado para o seu e-mail!"),
                             backgroundColor: Colors.green,
                           ),
                         );
@@ -364,7 +395,8 @@ class _PlansScreenState extends State<PlansScreen> {
                       if (mounted) {
                         ScaffoldMessenger.of(this.context).showSnackBar(
                           SnackBar(
-                            content: Text(res['error'] ?? "E-mail não encontrado."),
+                            content: Text(res['error'] ??
+                                "E-mail não encontrado."),
                             backgroundColor: Colors.red,
                           ),
                         );
@@ -376,7 +408,9 @@ class _PlansScreenState extends State<PlansScreen> {
 
                     if (codigo.length != 6 || novaSenha.isEmpty) {
                       ScaffoldMessenger.of(this.context).showSnackBar(
-                        const SnackBar(content: Text("Preencha o código de 6 dígitos e a nova senha.")),
+                        const SnackBar(
+                            content: Text(
+                                "Preencha o código de 6 dígitos e a nova senha.")),
                       );
                       return;
                     }
@@ -395,7 +429,8 @@ class _PlansScreenState extends State<PlansScreen> {
                       if (mounted) {
                         ScaffoldMessenger.of(this.context).showSnackBar(
                           const SnackBar(
-                            content: Text("Senha redefinida com sucesso! Já pode entrar."),
+                            content: Text(
+                                "Senha redefinida com sucesso! Já pode entrar."),
                             backgroundColor: Colors.green,
                           ),
                         );
@@ -407,7 +442,8 @@ class _PlansScreenState extends State<PlansScreen> {
                       if (mounted) {
                         ScaffoldMessenger.of(this.context).showSnackBar(
                           SnackBar(
-                            content: Text(res['error'] ?? "Código inválido."),
+                            content:
+                            Text(res['error'] ?? "Código inválido."),
                             backgroundColor: Colors.red,
                           ),
                         );
@@ -416,8 +452,13 @@ class _PlansScreenState extends State<PlansScreen> {
                   }
                 },
                 child: carregando
-                    ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-                    : Text(codigoEnviado ? "Salvar Nova Senha" : "Enviar Código", style: const TextStyle(fontWeight: FontWeight.bold)),
+                    ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(
+                        color: Colors.white, strokeWidth: 2))
+                    : Text(codigoEnviado ? "Salvar Nova Senha" : "Enviar Código",
+                    style: const TextStyle(fontWeight: FontWeight.bold)),
               ),
             ],
           );
@@ -426,8 +467,9 @@ class _PlansScreenState extends State<PlansScreen> {
     );
   }
 
-  // 📱 MODAL DE LIMITE DE DISPOSITIVOS ATINGIDO
-  Future<bool> _exibirDialogoLimiteDispositivos(String email, String mensagemServidor) async {
+  // MODAL DE LIMITE DE DISPOSITIVOS ATINGIDO
+  Future<bool> _exibirDialogoLimiteDispositivos(
+      String email, String mensagemServidor) async {
     bool desconectou = false;
 
     await showDialog(
@@ -453,13 +495,15 @@ class _PlansScreenState extends State<PlansScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text("Cancelar", style: TextStyle(color: Colors.grey)),
+            child:
+            const Text("Cancelar", style: TextStyle(color: Colors.grey)),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
               backgroundColor: const Color(0xFF5C6BC0),
               foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10)),
             ),
             onPressed: () async {
               final res = await ApiService.resetDevices(email: email);
@@ -468,7 +512,8 @@ class _PlansScreenState extends State<PlansScreen> {
               }
               if (ctx.mounted) Navigator.pop(ctx);
             },
-            child: const Text("Desconectar Outros", style: TextStyle(fontWeight: FontWeight.bold)),
+            child: const Text("Desconectar Outros",
+                style: TextStyle(fontWeight: FontWeight.bold)),
           ),
         ],
       ),
@@ -487,7 +532,8 @@ class _PlansScreenState extends State<PlansScreen> {
       builder: (ctx) => StatefulBuilder(
         builder: (modalContext, setModalState) {
           return AlertDialog(
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+            shape:
+            RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
             title: Row(
               children: [
                 Icon(
@@ -498,7 +544,8 @@ class _PlansScreenState extends State<PlansScreen> {
                 Expanded(
                   child: Text(
                     _modoCadastro ? "Criar Nova Conta" : "Acesso do Dentista",
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+                    style: const TextStyle(
+                        fontWeight: FontWeight.bold, fontSize: 18),
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
@@ -515,52 +562,51 @@ class _PlansScreenState extends State<PlansScreen> {
                     style: const TextStyle(fontSize: 13, color: Colors.black54),
                   ),
                   const SizedBox(height: 16),
-
                   if (_modoCadastro) ...[
                     TextField(
                       controller: _nomeController,
                       decoration: InputDecoration(
                         labelText: "Nome Completo / Clínica",
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                        border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12)),
                         isDense: true,
                       ),
                     ),
                     const SizedBox(height: 12),
                   ],
-
                   TextField(
                     controller: _emailController,
                     keyboardType: TextInputType.emailAddress,
                     decoration: InputDecoration(
                       labelText: "E-mail do Dentista",
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                      border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12)),
                       isDense: true,
                     ),
                   ),
                   const SizedBox(height: 12),
-
                   if (_modoCadastro) ...[
                     TextField(
                       controller: _croController,
                       decoration: InputDecoration(
                         labelText: "CRO / Registro Profissional (Opcional)",
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                        border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12)),
                         isDense: true,
                       ),
                     ),
                     const SizedBox(height: 12),
                   ],
-
                   TextField(
                     controller: _senhaController,
                     obscureText: true,
                     decoration: InputDecoration(
                       labelText: "Sua Senha de Acesso",
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                      border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12)),
                       isDense: true,
                     ),
                   ),
-
                   if (!_modoCadastro)
                     Align(
                       alignment: Alignment.centerRight,
@@ -571,11 +617,13 @@ class _PlansScreenState extends State<PlansScreen> {
                         },
                         child: const Text(
                           "Esqueci minha senha",
-                          style: TextStyle(fontSize: 12, color: Color(0xFF5C6BC0), fontWeight: FontWeight.w600),
+                          style: TextStyle(
+                              fontSize: 12,
+                              color: Color(0xFF5C6BC0),
+                              fontWeight: FontWeight.w600),
                         ),
                       ),
                     ),
-
                   Row(
                     children: [
                       Checkbox(
@@ -598,7 +646,6 @@ class _PlansScreenState extends State<PlansScreen> {
                       ),
                     ],
                   ),
-
                   TextButton(
                     onPressed: () {
                       setModalState(() {
@@ -609,7 +656,9 @@ class _PlansScreenState extends State<PlansScreen> {
                       _modoCadastro
                           ? "Já possui uma conta? Faça Login"
                           : "Ainda não tem conta? Cadastre-se aqui",
-                      style: const TextStyle(color: Color(0xFF5C6BC0), fontWeight: FontWeight.bold),
+                      style: const TextStyle(
+                          color: Color(0xFF5C6BC0),
+                          fontWeight: FontWeight.bold),
                     ),
                   ),
                 ],
@@ -618,13 +667,15 @@ class _PlansScreenState extends State<PlansScreen> {
             actions: [
               TextButton(
                 onPressed: carregando ? null : () => Navigator.pop(ctx),
-                child: const Text("Cancelar", style: TextStyle(color: Colors.grey)),
+                child: const Text("Cancelar",
+                    style: TextStyle(color: Colors.grey)),
               ),
               ElevatedButton(
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFF5C6BC0),
                   foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10)),
                 ),
                 onPressed: carregando
                     ? null
@@ -634,7 +685,9 @@ class _PlansScreenState extends State<PlansScreen> {
 
                   if (email.isEmpty || senha.isEmpty) {
                     ScaffoldMessenger.of(this.context).showSnackBar(
-                      const SnackBar(content: Text("Por favor, preencha o E-mail e a Senha.")),
+                      const SnackBar(
+                          content: Text(
+                              "Por favor, preencha o E-mail e a Senha.")),
                     );
                     return;
                   }
@@ -642,7 +695,8 @@ class _PlansScreenState extends State<PlansScreen> {
                   if (!_emailEhValido(email)) {
                     ScaffoldMessenger.of(this.context).showSnackBar(
                       const SnackBar(
-                        content: Text("Por favor, insira um e-mail válido."),
+                        content:
+                        Text("Por favor, insira um e-mail válido."),
                         backgroundColor: Colors.orange,
                       ),
                     );
@@ -668,11 +722,13 @@ class _PlansScreenState extends State<PlansScreen> {
                     );
 
                     if (res['success'] == true) {
-                      await boxUser.put('nome', _nomeController.text.trim());
+                      await boxUser.put(
+                          'nome', _nomeController.text.trim());
                       await boxUser.put('cro', _croController.text.trim());
 
                       if (ctx.mounted) Navigator.pop(ctx);
-                      final validou = await _exibirDialogoVerificacaoOtp(email);
+                      final validou =
+                      await _exibirDialogoVerificacaoOtp(email);
                       if (validou) {
                         autenticadoComSucesso = true;
                       }
@@ -681,17 +737,22 @@ class _PlansScreenState extends State<PlansScreen> {
                         setModalState(() => carregando = false);
                       }
                       if (mounted) {
-                        String erroMsg = res['error'] ?? "Erro no cadastro.";
+                        String erroMsg =
+                            res['error'] ?? "Erro no cadastro.";
                         ScaffoldMessenger.of(this.context).showSnackBar(
-                          SnackBar(content: Text(erroMsg), backgroundColor: Colors.red),
+                          SnackBar(
+                              content: Text(erroMsg),
+                              backgroundColor: Colors.red),
                         );
                       }
                     }
                   } else {
-                    final res = await ApiService.login(email: email, senha: senha);
+                    final res = await ApiService.login(
+                        email: email, senha: senha);
 
                     if (res['success'] == true) {
-                      await boxUser.put('nome', res['nome'] ?? "Dentista");
+                      await boxUser.put(
+                          'nome', res['nome'] ?? "Dentista");
                       await boxUser.put('email', email);
                       await boxUser.put('is_registrado', true);
                       autenticadoComSucesso = true;
@@ -699,12 +760,16 @@ class _PlansScreenState extends State<PlansScreen> {
                       if (mounted) {
                         setState(() {});
                         ScaffoldMessenger.of(this.context).showSnackBar(
-                          const SnackBar(content: Text("Login efetuado com sucesso!"), backgroundColor: Colors.green),
+                          const SnackBar(
+                              content:
+                              Text("Login efetuado com sucesso!"),
+                              backgroundColor: Colors.green),
                         );
                       }
                     } else if (res['requer_verificacao'] == true) {
                       if (ctx.mounted) Navigator.pop(ctx);
-                      final validou = await _exibirDialogoVerificacaoOtp(email);
+                      final validou =
+                      await _exibirDialogoVerificacaoOtp(email);
                       if (validou) {
                         autenticadoComSucesso = true;
                       }
@@ -712,20 +777,29 @@ class _PlansScreenState extends State<PlansScreen> {
                       if (modalContext.mounted) {
                         setModalState(() => carregando = false);
                       }
-                      final msgErro = res['error'] ?? "Limite de dispositivos atingido.";
-                      final desconectou = await _exibirDialogoLimiteDispositivos(email, msgErro);
+                      final msgErro = res['error'] ??
+                          "Limite de dispositivos atingido.";
+                      final desconectou =
+                      await _exibirDialogoLimiteDispositivos(
+                          email, msgErro);
                       if (desconectou) {
-                        final retry = await ApiService.login(email: email, senha: senha);
+                        final retry = await ApiService.login(
+                            email: email, senha: senha);
                         if (retry['success'] == true) {
-                          await boxUser.put('nome', retry['nome'] ?? "Dentista");
+                          await boxUser.put(
+                              'nome', retry['nome'] ?? "Dentista");
                           await boxUser.put('email', email);
                           await boxUser.put('is_registrado', true);
                           autenticadoComSucesso = true;
                           if (ctx.mounted) Navigator.pop(ctx);
                           if (mounted) {
                             setState(() {});
-                            ScaffoldMessenger.of(this.context).showSnackBar(
-                              const SnackBar(content: Text("Aparelho conectado com sucesso!"), backgroundColor: Colors.green),
+                            ScaffoldMessenger.of(this.context)
+                                .showSnackBar(
+                              const SnackBar(
+                                  content: Text(
+                                      "Aparelho conectado com sucesso!"),
+                                  backgroundColor: Colors.green),
                             );
                           }
                         }
@@ -735,16 +809,23 @@ class _PlansScreenState extends State<PlansScreen> {
                         setModalState(() => carregando = false);
                       }
                       if (mounted) {
-                        String erroMsg = res['error'] ?? "Erro ao efetuar login.";
+                        String erroMsg =
+                            res['error'] ?? "Erro ao efetuar login.";
                         ScaffoldMessenger.of(this.context).showSnackBar(
-                          SnackBar(content: Text(erroMsg), backgroundColor: Colors.red),
+                          SnackBar(
+                              content: Text(erroMsg),
+                              backgroundColor: Colors.red),
                         );
                       }
                     }
                   }
                 },
                 child: carregando
-                    ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                    ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(
+                        color: Colors.white, strokeWidth: 2))
                     : Text(
                   _modoCadastro ? "Cadastrar" : "Entrar",
                   style: const TextStyle(fontWeight: FontWeight.bold),
@@ -759,7 +840,7 @@ class _PlansScreenState extends State<PlansScreen> {
     return autenticadoComSucesso;
   }
 
-  // 💳 MODAL DE PIX DO MERCADO PAGO
+  // MODAL DE PIX DO MERCADO PAGO
   void _exibirModalPix({
     required String nomePlano,
     required String preco,
@@ -778,7 +859,8 @@ class _PlansScreenState extends State<PlansScreen> {
             Expanded(
               child: Text(
                 "Pix - $nomePlano",
-                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                style:
+                const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
               ),
             ),
           ],
@@ -789,7 +871,10 @@ class _PlansScreenState extends State<PlansScreen> {
             children: [
               Text(
                 "Valor: $preco",
-                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.green),
+                style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.green),
               ),
               const SizedBox(height: 12),
               const Text(
@@ -807,7 +892,8 @@ class _PlansScreenState extends State<PlansScreen> {
                 ),
                 child: SelectableText(
                   qrCode.isEmpty ? "Erro ao gerar código Pix." : qrCode,
-                  style: const TextStyle(fontSize: 11, fontFamily: 'monospace'),
+                  style:
+                  const TextStyle(fontSize: 11, fontFamily: 'monospace'),
                   maxLines: 4,
                 ),
               ),
@@ -816,17 +902,21 @@ class _PlansScreenState extends State<PlansScreen> {
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFF5C6BC0),
                   foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10)),
                   minimumSize: const Size(double.infinity, 45),
                 ),
                 onPressed: () {
                   Clipboard.setData(ClipboardData(text: qrCode));
                   ScaffoldMessenger.of(this.context).showSnackBar(
-                    const SnackBar(content: Text("Código Pix copiado para a área de transferência! 📋")),
+                    const SnackBar(
+                        content: Text(
+                            "Código Pix copiado para a área de transferência!")),
                   );
                 },
                 icon: const Icon(Icons.copy, size: 18),
-                label: const Text("Copiar Código Pix", style: TextStyle(fontWeight: FontWeight.bold)),
+                label: const Text("Copiar Código Pix",
+                    style: TextStyle(fontWeight: FontWeight.bold)),
               ),
             ],
           ),
@@ -838,14 +928,16 @@ class _PlansScreenState extends State<PlansScreen> {
               _registrarHistoricoCompra("$nomePlano (Pix)", creditos, preco);
               Navigator.pop(this.context, true);
             },
-            child: const Text("Já Realizei o Pagamento", style: TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF5C6BC0))),
+            child: const Text("Já Realizei o Pagamento",
+                style: TextStyle(
+                    fontWeight: FontWeight.bold, color: Color(0xFF5C6BC0))),
           ),
         ],
       ),
     );
   }
 
-  // 💳 MODAL DE CARTÃO DE CRÉDITO (1x a 10x com repasse transparente)
+  // MODAL DE CARTÃO DE CRÉDITO (1x a 10x com repasse transparente)
   Future<void> _exibirModalCartaoCredito({
     required int creditos,
     required String nomePlano,
@@ -862,7 +954,8 @@ class _PlansScreenState extends State<PlansScreen> {
     bool carregandoParcelas = true;
     bool processandoPagamento = false;
 
-    final simRes = await ApiService.simularParcelasCartao(pacote: creditos.toString());
+    final simRes =
+    await ApiService.simularParcelasCartao(pacote: creditos.toString());
     if (simRes['success'] == true && simRes['opcoes_parcelamento'] is List) {
       opcoesParcelas = simRes['opcoes_parcelamento'];
     }
@@ -876,15 +969,18 @@ class _PlansScreenState extends State<PlansScreen> {
       builder: (ctx) => StatefulBuilder(
         builder: (modalContext, setModalState) {
           return AlertDialog(
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+            shape:
+            RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
             title: Row(
               children: [
-                const Icon(Icons.credit_card, color: Color(0xFF5C6BC0), size: 28),
+                const Icon(Icons.credit_card,
+                    color: Color(0xFF5C6BC0), size: 28),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
                     "Cartão - $nomePlano",
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17),
+                    style: const TextStyle(
+                        fontWeight: FontWeight.bold, fontSize: 17),
                   ),
                 ),
               ],
@@ -903,33 +999,38 @@ class _PlansScreenState extends State<PlansScreen> {
                     ),
                     child: Text(
                       "No Pix o valor é $precoBasePix (sem acréscimos). No cartão, selecione abaixo de 1x até 10x com os encargos da operadora já incluídos:",
-                      style: const TextStyle(fontSize: 11.5, color: Colors.black87),
+                      style:
+                      const TextStyle(fontSize: 11.5, color: Colors.black87),
                     ),
                   ),
                   const SizedBox(height: 12),
-
                   if (carregandoParcelas)
                     const Center(child: CircularProgressIndicator())
                   else if (opcoesParcelas.isNotEmpty) ...[
                     const Text(
                       "Parcelamento (1x a 10x):",
-                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5),
+                      style: TextStyle(
+                          fontWeight: FontWeight.bold, fontSize: 12.5),
                     ),
                     const SizedBox(height: 6),
                     DropdownButtonFormField<int>(
                       value: parcelasSelecionadas,
                       isExpanded: true,
                       decoration: InputDecoration(
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                        border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12)),
                         isDense: true,
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                        contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 10),
                       ),
                       items: opcoesParcelas.map<DropdownMenuItem<int>>((op) {
                         final int numParcelas = op['parcelas'] ?? 1;
                         final String label = op['label'] ?? '${numParcelas}x';
                         return DropdownMenuItem<int>(
                           value: numParcelas,
-                          child: Text(label, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
+                          child: Text(label,
+                              style: const TextStyle(
+                                  fontSize: 12.5, fontWeight: FontWeight.w600)),
                         );
                       }).toList(),
                       onChanged: processandoPagamento
@@ -942,7 +1043,6 @@ class _PlansScreenState extends State<PlansScreen> {
                     ),
                     const SizedBox(height: 12),
                   ],
-
                   TextField(
                     controller: numeroCartaoCtrl,
                     keyboardType: TextInputType.number,
@@ -951,24 +1051,25 @@ class _PlansScreenState extends State<PlansScreen> {
                       labelText: "Número do Cartão",
                       hintText: "0000 0000 0000 0000",
                       counterText: "",
-                      prefixIcon: const Icon(Icons.credit_card_outlined, size: 20),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                      prefixIcon:
+                      const Icon(Icons.credit_card_outlined, size: 20),
+                      border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12)),
                       isDense: true,
                     ),
                   ),
                   const SizedBox(height: 10),
-
                   TextField(
                     controller: nomeTitularCtrl,
                     textCapitalization: TextCapitalization.characters,
                     decoration: InputDecoration(
                       labelText: "Nome Impresso no Cartão",
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                      border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12)),
                       isDense: true,
                     ),
                   ),
                   const SizedBox(height: 10),
-
                   Row(
                     children: [
                       Expanded(
@@ -981,7 +1082,8 @@ class _PlansScreenState extends State<PlansScreen> {
                             labelText: "Validade (MM/AA)",
                             hintText: "11/30",
                             counterText: "",
-                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                            border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(12)),
                             isDense: true,
                           ),
                         ),
@@ -997,7 +1099,8 @@ class _PlansScreenState extends State<PlansScreen> {
                             labelText: "CVV",
                             hintText: "123",
                             counterText: "",
-                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                            border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(12)),
                             isDense: true,
                           ),
                         ),
@@ -1005,7 +1108,6 @@ class _PlansScreenState extends State<PlansScreen> {
                     ],
                   ),
                   const SizedBox(height: 10),
-
                   TextField(
                     controller: cpfCtrl,
                     keyboardType: TextInputType.number,
@@ -1015,7 +1117,8 @@ class _PlansScreenState extends State<PlansScreen> {
                       labelText: "CPF do Titular do Cartão",
                       hintText: "000.000.000-00",
                       counterText: "",
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                      border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12)),
                       isDense: true,
                     ),
                   ),
@@ -1024,40 +1127,54 @@ class _PlansScreenState extends State<PlansScreen> {
             ),
             actions: [
               TextButton(
-                onPressed: processandoPagamento ? null : () => Navigator.pop(ctx),
-                child: const Text("Cancelar", style: TextStyle(color: Colors.grey)),
+                onPressed:
+                processandoPagamento ? null : () => Navigator.pop(ctx),
+                child: const Text("Cancelar",
+                    style: TextStyle(color: Colors.grey)),
               ),
               ElevatedButton(
                 style: ElevatedButton.styleFrom(
                   backgroundColor: Colors.green.shade700,
                   foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10)),
                 ),
                 onPressed: processandoPagamento
                     ? null
                     : () async {
-                  final numLimpo = numeroCartaoCtrl.text.replaceAll(RegExp(r'\D'), '');
+                  final numLimpo = numeroCartaoCtrl.text
+                      .replaceAll(RegExp(r'\D'), '');
                   final titular = nomeTitularCtrl.text.trim();
-                  final digitsVal = validadeCtrl.text.replaceAll(RegExp(r'\D'), '');
+                  final digitsVal =
+                  validadeCtrl.text.replaceAll(RegExp(r'\D'), '');
                   final cvv = cvvCtrl.text.trim();
                   final cpf = cpfCtrl.text.replaceAll(RegExp(r'\D'), '');
 
-                  if (numLimpo.length < 13 || titular.isEmpty || digitsVal.length != 4 || cvv.length < 3 || cpf.length != 11) {
+                  if (numLimpo.length < 13 ||
+                      titular.isEmpty ||
+                      digitsVal.length != 4 ||
+                      cvv.length < 3 ||
+                      cpf.length != 11) {
                     ScaffoldMessenger.of(this.context).showSnackBar(
                       const SnackBar(
-                        content: Text("Preencha todos os dados do cartão e o CPF corretamente (MM/AA)."),
+                        content: Text(
+                            "Preencha todos os dados do cartão e o CPF corretamente (MM/AA)."),
                         backgroundColor: Colors.orange,
                       ),
                     );
                     return;
                   }
 
-                  final int mes = int.tryParse(digitsVal.substring(0, 2)) ?? 0;
-                  final int ano = int.tryParse(digitsVal.substring(2, 4)) ?? 0;
+                  final int mes =
+                      int.tryParse(digitsVal.substring(0, 2)) ?? 0;
+                  final int ano =
+                      int.tryParse(digitsVal.substring(2, 4)) ?? 0;
 
                   if (mes < 1 || mes > 12 || ano <= 0) {
                     ScaffoldMessenger.of(this.context).showSnackBar(
-                      const SnackBar(content: Text("Validade inválida. Use o formato MM/AA.")),
+                      const SnackBar(
+                          content: Text(
+                              "Validade inválida. Use o formato MM/AA.")),
                     );
                     return;
                   }
@@ -1077,7 +1194,8 @@ class _PlansScreenState extends State<PlansScreen> {
                     if (modalContext.mounted) {
                       setModalState(() => processandoPagamento = false);
                     }
-                    _mostrarErro(tokenRes['error'] ?? "Falha ao validar cartão.");
+                    _mostrarErro(tokenRes['error'] ??
+                        "Falha ao validar cartão.");
                     return;
                   }
 
@@ -1085,7 +1203,8 @@ class _PlansScreenState extends State<PlansScreen> {
                     apiKey: _obterApiKeyAtual(),
                     pacote: creditos.toString(),
                     cardToken: tokenRes['card_token'],
-                    paymentMethodId: tokenRes['payment_method_id'] ?? 'visa',
+                    paymentMethodId:
+                    tokenRes['payment_method_id'] ?? 'visa',
                     installments: parcelasSelecionadas,
                     cpf: cpf,
                   );
@@ -1095,30 +1214,39 @@ class _PlansScreenState extends State<PlansScreen> {
                   }
 
                   if (pagRes['success'] == true) {
-                    final double totalPago = (pagRes['total_pago'] as num?)?.toDouble() ?? 0.0;
+                    final double totalPago =
+                        (pagRes['total_pago'] as num?)?.toDouble() ?? 0.0;
                     final String precoFinalLabel = totalPago > 0
                         ? "R\$ ${totalPago.toStringAsFixed(2).replaceAll('.', ',')} (${parcelasSelecionadas}x)"
                         : precoBasePix;
 
-                    await _registrarHistoricoCompra("$nomePlano (Cartão)", creditos, precoFinalLabel);
+                    await _registrarHistoricoCompra(
+                        "$nomePlano (Cartão)", creditos, precoFinalLabel);
 
                     if (ctx.mounted) Navigator.pop(ctx);
                     if (mounted) {
                       ScaffoldMessenger.of(this.context).showSnackBar(
                         SnackBar(
-                          content: Text(pagRes['message'] ?? "Pagamento aprovado! Créditos adicionados."),
+                          content: Text(pagRes['message'] ??
+                              "Pagamento aprovado! Créditos adicionados."),
                           backgroundColor: Colors.green,
                         ),
                       );
                       Navigator.pop(this.context, true);
                     }
                   } else {
-                    _mostrarErro(pagRes['error'] ?? "Pagamento recusado pela operadora.");
+                    _mostrarErro(pagRes['error'] ??
+                        "Pagamento recusado pela operadora.");
                   }
                 },
                 child: processandoPagamento
-                    ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-                    : const Text("Finalizar Pagamento", style: TextStyle(fontWeight: FontWeight.bold)),
+                    ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(
+                        color: Colors.white, strokeWidth: 2))
+                    : const Text("Finalizar Pagamento",
+                    style: TextStyle(fontWeight: FontWeight.bold)),
               ),
             ],
           );
@@ -1127,8 +1255,9 @@ class _PlansScreenState extends State<PlansScreen> {
     );
   }
 
-  // 🚀 MÉTODO DE COMPRA UNIFICADO (PIX OU CARTÃO DE CRÉDITO)
-  Future<void> _comprarPlano(int creditos, String nomePlano, String preco, String detalhesDispositivos) async {
+  // MÉTODO DE COMPRA UNIFICADO (PIX OU CARTÃO DE CRÉDITO)
+  Future<void> _comprarPlano(int creditos, String nomePlano, String preco,
+      String detalhesDispositivos) async {
     if (!_usuarioEstaLogado()) {
       final autenticou = await _exibirDialogoAutenticacaoApenas();
       if (!autenticou) return;
@@ -1142,12 +1271,14 @@ class _PlansScreenState extends State<PlansScreen> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: Row(
           children: [
-            const Icon(Icons.shopping_cart_checkout, color: Color(0xFF5C6BC0), size: 28),
+            const Icon(Icons.shopping_cart_checkout,
+                color: Color(0xFF5C6BC0), size: 28),
             const SizedBox(width: 10),
             Expanded(
               child: Text(
                 "Adquirir $nomePlano",
-                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+                style:
+                const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
               ),
             ),
           ],
@@ -1158,11 +1289,17 @@ class _PlansScreenState extends State<PlansScreen> {
           children: [
             Text(
               "Valor no Pix: $preco",
-              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Color(0xFF5C6BC0)),
+              style: const TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFF5C6BC0)),
             ),
             const Text(
               "Sem taxas adicionais no Pix • Cartão em até 10x",
-              style: TextStyle(fontSize: 12, color: Colors.green, fontWeight: FontWeight.w600),
+              style: TextStyle(
+                  fontSize: 12,
+                  color: Colors.green,
+                  fontWeight: FontWeight.w600),
             ),
             const SizedBox(height: 12),
             Container(
@@ -1179,7 +1316,10 @@ class _PlansScreenState extends State<PlansScreen> {
                   Expanded(
                     child: Text(
                       detalhesDispositivos,
-                      style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Colors.indigo),
+                      style: const TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.indigo),
                     ),
                   ),
                 ],
@@ -1196,11 +1336,13 @@ class _PlansScreenState extends State<PlansScreen> {
                 backgroundColor: const Color(0xFF5C6BC0),
                 foregroundColor: Colors.white,
                 padding: const EdgeInsets.symmetric(vertical: 12),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12)),
               ),
               onPressed: () => Navigator.pop(ctx, 'pix'),
               icon: const Icon(Icons.pix, size: 20),
-              label: Text("Pagar com Pix ($preco)", style: const TextStyle(fontWeight: FontWeight.bold)),
+              label: Text("Pagar com Pix ($preco)",
+                  style: const TextStyle(fontWeight: FontWeight.bold)),
             ),
             const SizedBox(height: 8),
             OutlinedButton.icon(
@@ -1208,11 +1350,13 @@ class _PlansScreenState extends State<PlansScreen> {
                 foregroundColor: Colors.indigo.shade800,
                 side: BorderSide(color: Colors.indigo.shade400, width: 1.5),
                 padding: const EdgeInsets.symmetric(vertical: 12),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12)),
               ),
               onPressed: () => Navigator.pop(ctx, 'cartao'),
               icon: const Icon(Icons.credit_card, size: 20),
-              label: const Text("Cartão de Crédito (1x a 10x)", style: TextStyle(fontWeight: FontWeight.bold)),
+              label: const Text("Cartão de Crédito (1x a 10x)",
+                  style: TextStyle(fontWeight: FontWeight.bold)),
             ),
           ],
         ),
@@ -1273,7 +1417,8 @@ class _PlansScreenState extends State<PlansScreen> {
           creditos: creditosGerados,
         );
       } else {
-        _mostrarErro(respostaPix['error'] ?? "Não foi possível gerar o pagamento.");
+        _mostrarErro(
+            respostaPix['error'] ?? "Não foi possível gerar o pagamento.");
       }
     } catch (e) {
       if (!mounted) return;
@@ -1295,7 +1440,8 @@ class _PlansScreenState extends State<PlansScreen> {
 
     if (emailAtual.isEmpty) {
       ScaffoldMessenger.of(this.context).showSnackBar(
-        const SnackBar(content: Text("Por favor, faça login para ver o seu histórico.")),
+        const SnackBar(
+            content: Text("Por favor, faça login para ver o seu histórico.")),
       );
       _exibirDialogoAutenticacaoApenas();
       return;
@@ -1303,6 +1449,7 @@ class _PlansScreenState extends State<PlansScreen> {
 
     showModalBottomSheet(
       context: this.context,
+      backgroundColor: Colors.white,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
@@ -1318,7 +1465,9 @@ class _PlansScreenState extends State<PlansScreen> {
               margin: const EdgeInsets.symmetric(vertical: 10),
               width: 40,
               height: 4,
-              decoration: BoxDecoration(color: Colors.grey.shade400, borderRadius: BorderRadius.circular(10)),
+              decoration: BoxDecoration(
+                  color: Colors.grey.shade400,
+                  borderRadius: BorderRadius.circular(10)),
             ),
             const Padding(
               padding: EdgeInsets.all(12.0),
@@ -1330,7 +1479,8 @@ class _PlansScreenState extends State<PlansScreen> {
                   Expanded(
                     child: Text(
                       "Histórico de Recargas",
-                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                      style:
+                      TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                       overflow: TextOverflow.ellipsis,
                       textAlign: TextAlign.center,
                     ),
@@ -1367,28 +1517,40 @@ class _PlansScreenState extends State<PlansScreen> {
                     itemCount: comprasDoUsuario.length,
                     itemBuilder: (context, index) {
                       final item = Map<String, dynamic>.from(
-                        comprasDoUsuario[comprasDoUsuario.length - 1 - index] as Map,
+                        comprasDoUsuario[comprasDoUsuario.length - 1 - index]
+                        as Map,
                       );
 
                       return Card(
+                        color: const Color(0xFFF9FAFB),
                         margin: const EdgeInsets.only(bottom: 10),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          side: BorderSide(color: Colors.grey.shade200),
+                        ),
                         child: ListTile(
                           leading: CircleAvatar(
-                            backgroundColor: const Color(0xFF5C6BC0).withValues(alpha: 0.15),
-                            child: const Icon(Icons.add_shopping_cart, color: Color(0xFF5C6BC0)),
+                            backgroundColor: const Color(0xFF5C6BC0)
+                                .withValues(alpha: 0.15),
+                            child: const Icon(Icons.add_shopping_cart,
+                                color: Color(0xFF5C6BC0)),
                           ),
                           title: Text(
                             "${item['plano']} (+${item['creditos']} créditos)",
-                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                            style: const TextStyle(
+                                fontWeight: FontWeight.bold, fontSize: 14),
                           ),
                           subtitle: Text(
                             "Data: ${item['dataFormatada'] ?? "-"}",
-                            style: const TextStyle(fontSize: 12, color: Colors.grey),
+                            style: const TextStyle(
+                                fontSize: 12, color: Colors.grey),
                           ),
                           trailing: Text(
                             "${item['preco']}",
-                            style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.green, fontSize: 13),
+                            style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                                color: Colors.green,
+                                fontSize: 13),
                           ),
                         ),
                       );
@@ -1408,6 +1570,7 @@ class _PlansScreenState extends State<PlansScreen> {
     final emailAtual = _obterApiKeyAtual();
 
     return Scaffold(
+      backgroundColor: Colors.white,
       appBar: AppBar(
         title: const Text("Loja de Créditos"),
         backgroundColor: const Color(0xFF5C6BC0),
@@ -1426,7 +1589,7 @@ class _PlansScreenState extends State<PlansScreen> {
           ),
         ],
       ),
-      body: Background(
+      body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(20.0),
           child: Column(
@@ -1434,20 +1597,27 @@ class _PlansScreenState extends State<PlansScreen> {
             children: [
               if (_usuarioEstaLogado())
                 Container(
-                  margin: const EdgeInsets.only(bottom: 12),
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                  margin: const EdgeInsets.only(bottom: 16),
+                  padding:
+                  const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                   decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.15),
+                    color: const Color(0xFF5C6BC0).withOpacity(0.1),
                     borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                        color: const Color(0xFF5C6BC0).withOpacity(0.25)),
                   ),
                   child: Row(
                     children: [
-                      const Icon(Icons.account_circle, color: Colors.white),
+                      const Icon(Icons.account_circle,
+                          color: Color(0xFF5C6BC0)),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
                           "Sessão ativa: $emailAtual",
-                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
+                          style: const TextStyle(
+                              color: Color(0xFF3949AB),
+                              fontWeight: FontWeight.bold,
+                              fontSize: 13),
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
@@ -1461,27 +1631,29 @@ class _PlansScreenState extends State<PlansScreen> {
                 style: TextStyle(
                   fontSize: 22,
                   fontWeight: FontWeight.bold,
-                  color: Colors.white,
+                  color: Colors.black87,
                 ),
               ),
               const SizedBox(height: 8),
               const Text(
                 "Aumente sua capacidade de simulação e encante mais pacientes na clínica.",
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 14, color: Colors.white70),
+                style: TextStyle(fontSize: 14, color: Colors.black54),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 14),
 
               OutlinedButton.icon(
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: Colors.white,
-                  side: const BorderSide(color: Colors.white70),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  foregroundColor: const Color(0xFF5C6BC0),
+                  side: const BorderSide(color: Color(0xFF5C6BC0)),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12)),
+                  padding: const EdgeInsets.symmetric(vertical: 11),
                 ),
                 onPressed: _exibirHistoricoCompras,
                 icon: const Icon(Icons.history, size: 18),
-                label: const Text("Ver Meu Histórico de Recargas", style: TextStyle(fontWeight: FontWeight.bold)),
+                label: const Text("Ver Meu Histórico de Recargas",
+                    style: TextStyle(fontWeight: FontWeight.bold)),
               ),
 
               const SizedBox(height: 20),
@@ -1491,12 +1663,19 @@ class _PlansScreenState extends State<PlansScreen> {
                 titulo: "Plano Inicial",
                 creditos: "10 Créditos",
                 preco: "R\$ 89,90",
-                detalhePreco: "R\$ 8,99 por simulação (Pix ou Cartão até 10x)",
-                descricao: "Ideal para uso ocasional e testes em consultas diárias.",
-                detalhesDispositivos: "Acesso liberado em 1 dispositivo (Uso individual).",
-                corCard: Colors.white,
+                detalhePreco:
+                "R\$ 8,99 por simulação (Pix ou Cartão até 10x)",
+                descricao:
+                "Ideal para uso ocasional e testes em consultas diárias.",
+                detalhesDispositivos:
+                "Acesso liberado em 1 dispositivo (Uso individual).",
+                corCard: const Color(0xFFF9FAFB),
                 isPopular: false,
-                onPressed: () => _comprarPlano(10, "Plano Inicial", "R\$ 89,90", "Acesso liberado em 1 dispositivo (Uso individual)."),
+                onPressed: () => _comprarPlano(
+                    10,
+                    "Plano Inicial",
+                    "R\$ 89,90",
+                    "Acesso liberado em 1 dispositivo (Uso individual)."),
               ),
               const SizedBox(height: 16),
 
@@ -1505,12 +1684,19 @@ class _PlansScreenState extends State<PlansScreen> {
                 titulo: "Plano Profissional",
                 creditos: "30 Créditos",
                 preco: "R\$ 229,90",
-                detalhePreco: "R\$ 7,66 por simulação (Economia de 15% • Pix ou até 10x)",
-                descricao: "O plano preferido dos dentistas para uso recorrente na clínica.",
-                detalhesDispositivos: "Benefício incluso: Acesso liberado para até 2 dispositivos simultâneos usando o mesmo e-mail!",
+                detalhePreco:
+                "R\$ 7,66 por simulação (Economia de 15% • Pix ou até 10x)",
+                descricao:
+                "O plano preferido dos dentistas para uso recorrente na clínica.",
+                detalhesDispositivos:
+                "Benefício incluso: Acesso liberado para até 2 dispositivos simultâneos usando o mesmo e-mail!",
                 corCard: Colors.indigo.shade50,
                 isPopular: true,
-                onPressed: () => _comprarPlano(30, "Plano Profissional", "R\$ 229,90", "Benefício incluso: Acesso liberado para até 2 dispositivos simultâneos usando o mesmo e-mail!"),
+                onPressed: () => _comprarPlano(
+                    30,
+                    "Plano Profissional",
+                    "R\$ 229,90",
+                    "Benefício incluso: Acesso liberado para até 2 dispositivos simultâneos usando o mesmo e-mail!"),
               ),
               const SizedBox(height: 16),
 
@@ -1519,12 +1705,19 @@ class _PlansScreenState extends State<PlansScreen> {
                 titulo: "Plano Master",
                 creditos: "100 Créditos",
                 preco: "R\$ 669,90",
-                detalhePreco: "R\$ 6,70 por simulação (Melhor custo-benefício • Pix ou até 10x)",
-                descricao: "Para clínicas de alto fluxo com múltiplos profissionais.",
-                detalhesDispositivos: "Benefício incluso: Acesso liberado para até 3 dispositivos simultâneos usando o mesmo e-mail!",
-                corCard: Colors.white,
+                detalhePreco:
+                "R\$ 6,70 por simulação (Melhor custo-benefício • Pix ou até 10x)",
+                descricao:
+                "Para clínicas de alto fluxo com múltiplos profissionais.",
+                detalhesDispositivos:
+                "Benefício incluso: Acesso liberado para até 3 dispositivos simultâneos usando o mesmo e-mail!",
+                corCard: const Color(0xFFF9FAFB),
                 isPopular: false,
-                onPressed: () => _comprarPlano(100, "Plano Master", "R\$ 669,90", "Benefício incluso: Acesso liberado para até 3 dispositivos simultâneos usando o mesmo e-mail!"),
+                onPressed: () => _comprarPlano(
+                    100,
+                    "Plano Master",
+                    "R\$ 669,90",
+                    "Benefício incluso: Acesso liberado para até 3 dispositivos simultâneos usando o mesmo e-mail!"),
               ),
             ],
           ),
@@ -1545,8 +1738,16 @@ class _PlansScreenState extends State<PlansScreen> {
     required VoidCallback onPressed,
   }) {
     return Card(
-      elevation: 6,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      elevation: isPopular ? 4 : 1.5,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(
+          color: isPopular
+              ? const Color(0xFF5C6BC0).withOpacity(0.45)
+              : Colors.grey.shade300,
+          width: isPopular ? 1.5 : 1.0,
+        ),
+      ),
       color: corCard,
       child: Padding(
         padding: const EdgeInsets.all(16.0),
@@ -1560,20 +1761,27 @@ class _PlansScreenState extends State<PlansScreen> {
                 Expanded(
                   child: Text(
                     titulo,
-                    style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.indigo),
+                    style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.indigo),
                   ),
                 ),
                 if (isPopular)
                   Container(
                     margin: const EdgeInsets.only(left: 8),
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    padding:
+                    const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                     decoration: BoxDecoration(
                       color: Colors.amber,
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: const Text(
-                      "MAIS VENDIDO 🌟",
-                      style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Colors.black87),
+                      "MAIS VENDIDO",
+                      style: TextStyle(
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.black87),
                     ),
                   ),
               ],
@@ -1581,16 +1789,25 @@ class _PlansScreenState extends State<PlansScreen> {
             const SizedBox(height: 8),
             Text(
               creditos,
-              style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w900, color: Colors.black87),
+              style: const TextStyle(
+                  fontSize: 26,
+                  fontWeight: FontWeight.w900,
+                  color: Colors.black87),
             ),
             const SizedBox(height: 2),
             Text(
               preco,
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Colors.indigo.shade800),
+              style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.indigo.shade800),
             ),
             Text(
               detalhePreco,
-              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.green),
+              style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: Colors.green),
             ),
             const SizedBox(height: 8),
             Text(
@@ -1601,17 +1818,22 @@ class _PlansScreenState extends State<PlansScreen> {
             Container(
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                color: Colors.grey.shade100,
+                color: Colors.white,
                 borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: Colors.grey.shade200),
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.devices_other, size: 16, color: Color(0xFF5C6BC0)),
+                  const Icon(Icons.devices_other,
+                      size: 16, color: Color(0xFF5C6BC0)),
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
                       detalhesDispositivos,
-                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Colors.black87),
+                      style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.black87),
                     ),
                   ),
                 ],
@@ -1622,13 +1844,18 @@ class _PlansScreenState extends State<PlansScreen> {
               width: double.infinity,
               child: ElevatedButton(
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: isPopular ? const Color(0xFF5C6BC0) : Colors.indigo.shade700,
+                  backgroundColor: isPopular
+                      ? const Color(0xFF5C6BC0)
+                      : Colors.indigo.shade700,
                   foregroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(vertical: 12),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10)),
                 ),
                 onPressed: onPressed,
-                child: const Text("Comprar Pacote", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                child: const Text("Comprar Pacote",
+                    style:
+                    TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
               ),
             ),
           ],
@@ -1640,9 +1867,11 @@ class _PlansScreenState extends State<PlansScreen> {
 
 class _ValidadeCartaoFormatter extends TextInputFormatter {
   @override
-  TextEditingValue formatEditUpdate(TextEditingValue oldValue, TextEditingValue newValue) {
+  TextEditingValue formatEditUpdate(
+      TextEditingValue oldValue, TextEditingValue newValue) {
     final digitsOnly = newValue.text.replaceAll(RegExp(r'\D'), '');
-    final limitado = digitsOnly.length > 4 ? digitsOnly.substring(0, 4) : digitsOnly;
+    final limitado =
+    digitsOnly.length > 4 ? digitsOnly.substring(0, 4) : digitsOnly;
 
     final buffer = StringBuffer();
     for (int i = 0; i < limitado.length; i++) {
@@ -1662,9 +1891,11 @@ class _ValidadeCartaoFormatter extends TextInputFormatter {
 
 class _CpfFormatter extends TextInputFormatter {
   @override
-  TextEditingValue formatEditUpdate(TextEditingValue oldValue, TextEditingValue newValue) {
+  TextEditingValue formatEditUpdate(
+      TextEditingValue oldValue, TextEditingValue newValue) {
     final digitsOnly = newValue.text.replaceAll(RegExp(r'\D'), '');
-    final limitado = digitsOnly.length > 11 ? digitsOnly.substring(0, 11) : digitsOnly;
+    final limitado =
+    digitsOnly.length > 11 ? digitsOnly.substring(0, 11) : digitsOnly;
 
     final buffer = StringBuffer();
     for (int i = 0; i < limitado.length; i++) {

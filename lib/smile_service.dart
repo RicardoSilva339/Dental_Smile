@@ -1,39 +1,29 @@
 import 'dart:io';
-import 'package:flutter/foundation.dart';
-import 'package:http/http.dart' as http;
-import 'package:path_provider/path_provider.dart';
+import 'package:hive_flutter/hive_flutter.dart';
+import 'package:dental_smile/api_service.dart';
 
 class SmileService {
-  static const String baseUrl = 'https://dental-smile-backend-iso3.onrender.com';
+  static const String baseUrl = ApiService.baseUrl;
 
-  /// Envia a foto e a cor selecionada para a API no Render
+  /// Redireciona para o ApiService.processSmile atual (com apiKey, deviceId e JSON)
   static Future<File?> processSmile({
     required File imageFile,
-    required String colorCode, // 'BL1', 'A1', 'A2', 'B1'
+    required String colorCode, // 'BL1', 'BL2', 'BL3', 'BL4'
   }) async {
-    // 1. Rota atualizada conforme chamada nos logs (/process-smile)
-    final uri = Uri.parse('$baseUrl/process-smile');
+    final String apiKey = Hive.isBoxOpen('box_usuario')
+        ? (Hive.box('box_usuario').get('email', defaultValue: '') as String)
+        : '';
 
-    var request = http.MultipartRequest('POST', uri)
-      ..fields['color'] = colorCode
-      ..files.add(await http.MultipartFile.fromPath('file', imageFile.path));
+    final resultado = await ApiService.processSmile(
+      imageFile: imageFile,
+      color: colorCode,
+      apiKey: apiKey,
+      deviceId: '',
+    );
 
-    try {
-      var streamedResponse = await request.send().timeout(const Duration(seconds: 45));
-      var response = await http.Response.fromStream(streamedResponse);
-
-      if (response.statusCode == 200) {
-        final tempDir = await getTemporaryDirectory();
-        final file = File('${tempDir.path}/processed_smile_${DateTime.now().millisecondsSinceEpoch}.jpg');
-        await file.writeAsBytes(response.bodyBytes);
-        return file;
-      } else {
-        debugPrint('Erro no servidor: ${response.statusCode}\n${response.body}');
-        return null;
-      }
-    } catch (e) {
-      debugPrint('Erro ao comunicar com a API no Render: $e');
-      return null;
+    if (resultado['success'] == true && resultado['imagePath'] != null) {
+      return File(resultado['imagePath']);
     }
+    return null;
   }
 }

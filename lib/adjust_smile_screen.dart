@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:dental_smile/api_service.dart';
-import 'background.dart';
 import 'plans_screen.dart';
 
 class AdjustSmileScreen extends StatefulWidget {
@@ -224,19 +223,19 @@ class _AdjustSmileScreenState extends State<AdjustSmileScreen> {
       margin: const EdgeInsets.symmetric(horizontal: 16.0),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
-        color: Colors.black.withOpacity(0.45),
+        color: const Color(0xFFF3F4F6),
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: Colors.white24),
+        border: Border.all(color: Colors.black12),
       ),
       child: const Row(
         children: [
-          Icon(Icons.check_circle_outline, color: Color(0xFF34D399), size: 18),
+          Icon(Icons.check_circle_outline, color: Color(0xFF059669), size: 18),
           SizedBox(width: 8),
           Expanded(
             child: Text(
-              'Enquadramento confirmado na captura. Escolha a tonalidade Bleach desejada para simular.',
+              'Enquadramento confirmado. Escolha o tom da escala Bleach (BL1 a BL4) para simular.',
               style: TextStyle(
-                color: Colors.white,
+                color: Colors.black87,
                 fontSize: 11.5,
                 fontWeight: FontWeight.w500,
               ),
@@ -258,7 +257,10 @@ class _AdjustSmileScreenState extends State<AdjustSmileScreen> {
           const Text(
             'Selecione a Tonalidade:',
             style: TextStyle(
-                fontWeight: FontWeight.bold, fontSize: 12, color: Colors.white),
+              fontWeight: FontWeight.bold,
+              fontSize: 12.5,
+              color: Colors.black87,
+            ),
           ),
           const SizedBox(height: 6),
           Row(
@@ -291,14 +293,14 @@ class _AdjustSmileScreenState extends State<AdjustSmileScreen> {
         style: ElevatedButton.styleFrom(
           backgroundColor: isSelected
               ? const Color(0xFF5C6BC0)
-              : Colors.white.withOpacity(0.92),
+              : const Color(0xFFF3F4F6),
           foregroundColor: isSelected ? Colors.white : Colors.black87,
-          elevation: isSelected ? 3 : 1,
+          elevation: isSelected ? 2 : 0,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(8),
             side: BorderSide(
-              color: isSelected ? Colors.white : Colors.transparent,
-              width: 1.5,
+              color: isSelected ? const Color(0xFF5C6BC0) : Colors.black12,
+              width: 1.2,
             ),
           ),
           padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -323,6 +325,7 @@ class _AdjustSmileScreenState extends State<AdjustSmileScreen> {
     final bool saldoZerado = _creditos <= 0;
 
     return Scaffold(
+      backgroundColor: Colors.white,
       appBar: AppBar(
         title: const Text('Ajuste do Clareamento'),
         backgroundColor: const Color(0xFF5C6BC0),
@@ -336,8 +339,8 @@ class _AdjustSmileScreenState extends State<AdjustSmileScreen> {
                 const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                 decoration: BoxDecoration(
                   color: saldoZerado
-                      ? Colors.red.shade900.withOpacity(0.8)
-                      : Colors.black.withOpacity(0.3),
+                      ? Colors.red.shade900.withOpacity(0.85)
+                      : Colors.black.withOpacity(0.25),
                   borderRadius: BorderRadius.circular(20),
                   border: Border.all(
                     color: saldoZerado
@@ -382,7 +385,7 @@ class _AdjustSmileScreenState extends State<AdjustSmileScreen> {
           ),
         ],
       ),
-      body: Background(
+      body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 10.0),
           child: Column(

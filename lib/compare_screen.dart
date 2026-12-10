@@ -6,7 +6,6 @@ import 'package:path_provider/path_provider.dart';
 import 'package:printing/printing.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
-import 'background.dart';
 import 'adjust_smile_screen.dart';
 
 class CompareScreen extends StatefulWidget {
@@ -699,6 +698,7 @@ class _CompareScreenState extends State<CompareScreen>
       context,
       MaterialPageRoute(
         builder: (context) => Scaffold(
+          backgroundColor: Colors.white,
           appBar: AppBar(
             title: const Text('Pré-visualização do Relatório'),
             backgroundColor: const Color(0xFF5C6BC0),
@@ -765,7 +765,7 @@ class _CompareScreenState extends State<CompareScreen>
                   color: Colors.black,
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withOpacity(0.15),
+                      color: Colors.black.withOpacity(0.12),
                       blurRadius: 10,
                       offset: const Offset(0, 4),
                     ),
@@ -913,7 +913,7 @@ class _CompareScreenState extends State<CompareScreen>
         color: Colors.black,
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.14),
+            color: Colors.black.withOpacity(0.12),
             blurRadius: 8,
             offset: const Offset(0, 3),
           ),
@@ -1064,6 +1064,7 @@ class _CompareScreenState extends State<CompareScreen>
         Navigator.of(context).pop(result);
       },
       child: Scaffold(
+        backgroundColor: Colors.white,
         appBar: AppBar(
           title: const Text('Resultado da Simulação'),
           backgroundColor: const Color(0xFF5C6BC0),
@@ -1081,7 +1082,7 @@ class _CompareScreenState extends State<CompareScreen>
             ),
           ],
         ),
-        body: Background(
+        body: SafeArea(
           child: Listener(
             onPointerDown: (_) {
               _activePointers++;
@@ -1114,13 +1115,14 @@ class _CompareScreenState extends State<CompareScreen>
                       padding: const EdgeInsets.symmetric(
                           horizontal: 12, vertical: 4),
                       decoration: BoxDecoration(
-                        color: Colors.indigo.withOpacity(0.1),
+                        color: const Color(0xFF5C6BC0).withOpacity(0.1),
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: Text(
                         'ID: $_simulationId',
                         style: const TextStyle(
-                            fontWeight: FontWeight.bold, color: Colors.indigo),
+                            fontWeight: FontWeight.bold,
+                            color: Color(0xFF5C6BC0)),
                       ),
                     ),
                   const SizedBox(height: 12),
@@ -1129,9 +1131,9 @@ class _CompareScreenState extends State<CompareScreen>
                   Container(
                     padding: const EdgeInsets.all(4),
                     decoration: BoxDecoration(
-                      color: Colors.white.withOpacity(0.88),
+                      color: const Color(0xFFF3F4F6),
                       borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: Colors.indigo.withOpacity(0.2)),
+                      border: Border.all(color: Colors.black12),
                     ),
                     child: Row(
                       children: [
@@ -1220,13 +1222,13 @@ class _CompareScreenState extends State<CompareScreen>
                       children: [
                         OutlinedButton.icon(
                           style: OutlinedButton.styleFrom(
-                            backgroundColor: Colors.white.withOpacity(0.9),
+                            backgroundColor: Colors.white,
                             foregroundColor: _isAutoSliding
-                                ? Colors.indigo
+                                ? const Color(0xFF5C6BC0)
                                 : Colors.black87,
                             side: BorderSide(
                               color: _isAutoSliding
-                                  ? Colors.indigo
+                                  ? const Color(0xFF5C6BC0)
                                   : Colors.grey.shade400,
                             ),
                             shape: RoundedRectangleBorder(
@@ -1297,7 +1299,7 @@ class _CompareScreenState extends State<CompareScreen>
                                 color: Color(0xFF5C6BC0), width: 1.8),
                           ),
                           filled: true,
-                          fillColor: Colors.white.withOpacity(0.95),
+                          fillColor: const Color(0xFFF9FAFB),
                         ),
                       ),
                     ],

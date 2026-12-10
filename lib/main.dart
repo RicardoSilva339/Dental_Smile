@@ -10,6 +10,7 @@ import 'analysis_screen.dart';
 import 'treatment_about_screen.dart';
 import 'adjust_smile_screen.dart';
 import 'compare_screen.dart';
+import 'plans_screen.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -17,7 +18,7 @@ void main() async {
   // Inicializa o Hive para armazenamento local
   await Hive.initFlutter();
 
-  // 📦 Abre as boxes necessárias para o funcionamento completo do app
+  // Abre as boxes necessárias para o funcionamento completo do app
   await Hive.openBox('simulacoes');  // Histórico de simulações com IA
   await Hive.openBox('box_usuario'); // Cadastro e dados do dentista
   await Hive.openBox('box_compras'); // Histórico de recargas de créditos
@@ -34,7 +35,7 @@ class MyApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       title: 'Dental Smile',
       theme: ThemeData(
-        primarySwatch: Colors.blue,
+        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF5C6BC0)),
         scaffoldBackgroundColor: Colors.white,
         fontFamily: 'Roboto',
       ),
@@ -57,9 +58,10 @@ class MyApp extends StatelessWidget {
 
         // 6. Ajuste Fino do Sorriso
         '/adjust': (context) {
-          final args = ModalRoute.of(context)!.settings.arguments as Map<String, dynamic>?;
+          final args =
+          ModalRoute.of(context)?.settings.arguments as Map<String, dynamic>?;
 
-          dynamic imageArg = args?['image'];
+          final dynamic imageArg = args?['image'];
           File imageFile;
           if (imageArg is File) {
             imageFile = imageArg;
@@ -72,11 +74,15 @@ class MyApp extends StatelessWidget {
           return AdjustSmileScreen(
             image: imageFile,
             region: args?['region'] as Map<String, dynamic>?,
+            userEmail: args?['userEmail'] as String?,
           );
         },
 
         // 7. Comparar Antes/Depois e Gerar Relatório PDF
         '/compare': (context) => const CompareScreen(),
+
+        // 8. Loja de Créditos e Perfil
+        '/plans': (context) => const PlansScreen(),
       },
     );
   }

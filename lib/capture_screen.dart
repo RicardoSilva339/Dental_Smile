@@ -1,4 +1,4 @@
-// Atualizado em: 04/12/2026 14:43 (-03)
+// Atualizado em: 10/12/2026 (-03)
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -23,61 +23,6 @@ class _CropIsolateParams {
     required this.matrixStorage,
     required this.targetSize,
   });
-}
-
-class _CenterSquareParams {
-  final String sourcePath;
-  final String outPath;
-  final int targetSize;
-  final double cropFactor;
-
-  const _CenterSquareParams({
-    required this.sourcePath,
-    required this.outPath,
-    required this.targetSize,
-    required this.cropFactor,
-  });
-}
-
-/// Recorta o quadrado central 1:1 direto da imagem original sem compressao intermediaria.
-Future<String?> _recortarCentroQuadradoEmIsolate(
-    _CenterSquareParams params) async {
-  try {
-    final bytes = await File(params.sourcePath).readAsBytes();
-    final img.Image? decodificada = img.decodeImage(bytes);
-    if (decodificada == null) return null;
-
-    final img.Image imagem = img.bakeOrientation(decodificada);
-    final int minSide =
-        imagem.width < imagem.height ? imagem.width : imagem.height;
-    final int squareSide =
-        (minSide * params.cropFactor).round().clamp(128, minSide);
-
-    final int cropX = ((imagem.width - squareSide) / 2).round();
-    final int cropY = ((imagem.height - squareSide) / 2).round();
-
-    final img.Image quadrada = img.copyCrop(
-      imagem,
-      x: cropX,
-      y: cropY,
-      width: squareSide,
-      height: squareSide,
-    );
-
-    final img.Image finalAlta = img.copyResize(
-      quadrada,
-      width: params.targetSize,
-      height: params.targetSize,
-      interpolation: img.Interpolation.cubic,
-    );
-
-    final jpgBytes = img.encodeJpg(finalAlta, quality: 92);
-    await File(params.outPath).writeAsBytes(jpgBytes, flush: true);
-    return params.outPath;
-  } catch (e) {
-    debugPrint("Erro no isolate de centro quadrado: $e");
-    return null;
-  }
 }
 
 /// Recorta a area ajustada dentro da moldura/mascara em isolate com alta qualidade.
@@ -168,9 +113,14 @@ class _CaptureScreenState extends State<CaptureScreen> {
   List<CameraDescription>? _cameras;
   bool _isCameraInitialized = false;
   bool _isCapturing = false;
-  bool _ocultandoCameraParaAnalise = false;
+  bool _isConfirmingCrop = false;
   bool _flashLigado = false;
   int _selectedCameraIndex = 0;
+
+  // Quando preenchido, trava a foto na mesma tela para ajuste de pinça/arraste
+  File? _fotoCapturadaParaAjuste;
+  final TransformationController _pinchController = TransformationController();
+  final GlobalKey _molduraAjusteKey = GlobalKey();
 
   double _minZoom = 1.0;
   double _maxZoom = 4.0;
@@ -190,10 +140,17 @@ class _CaptureScreenState extends State<CaptureScreen> {
     });
   }
 
+  @override
+  void dispose() {
+    _pinchController.dispose();
+    _controller?.dispose();
+    super.dispose();
+  }
+
   Future<void> _exibirInstrucoesCapturaSeNecessario(
-    BuildContext context, {
-    bool forcarExibicao = false,
-  }) async {
+      BuildContext context, {
+        bool forcarExibicao = false,
+      }) async {
     if (!forcarExibicao) {
       final boxUser = Hive.box('box_usuario');
       final bool ocultar = (boxUser.get(_kHideCaptureInstructionsKey,
@@ -293,12 +250,6 @@ class _CaptureScreenState extends State<CaptureScreen> {
     await _initializeCamera(novoIndice);
   }
 
-  @override
-  void dispose() {
-    _controller?.dispose();
-    super.dispose();
-  }
-
   void _exibirInstrucoesCaptura(BuildContext context) {
     showDialog(
       context: context,
@@ -312,30 +263,22 @@ class _CaptureScreenState extends State<CaptureScreen> {
     );
   }
 
-  /// Recorta direto da foto original em isolate (qualidade 92, interpolacao cubic, 1424x1424).
-  Future<File> _processarAltaNitidez(String sourcePath) async {
-    final String finalOutPath =
-        '${sourcePath}_ds1424_hq_${DateTime.now().millisecondsSinceEpoch}.jpg';
+  void _prepararAjusteNaMesmaTela(File arquivo) {
+    _pinchController.value = Matrix4.identity();
+    setState(() {
+      _fotoCapturadaParaAjuste = arquivo;
+      _isCapturing = false;
+      _isConfirmingCrop = false;
+    });
+  }
 
-    try {
-      final String? croppedPath = await compute(
-        _recortarCentroQuadradoEmIsolate,
-        _CenterSquareParams(
-          sourcePath: sourcePath,
-          outPath: finalOutPath,
-          targetSize: _targetSize,
-          cropFactor: 0.90,
-        ),
-      );
-
-      if (croppedPath != null) {
-        return File(croppedPath);
-      }
-    } catch (e) {
-      debugPrint("Erro no recorte alta nitidez: $e");
-    }
-
-    return File(sourcePath);
+  void _voltarParaCamera() {
+    _pinchController.value = Matrix4.identity();
+    setState(() {
+      _fotoCapturadaParaAjuste = null;
+      _isCapturing = false;
+      _isConfirmingCrop = false;
+    });
   }
 
   Future<void> _captureDirectFast() async {
@@ -345,10 +288,7 @@ class _CaptureScreenState extends State<CaptureScreen> {
       return;
     }
 
-    setState(() {
-      _isCapturing = true;
-      _ocultandoCameraParaAnalise = true;
-    });
+    setState(() => _isCapturing = true);
 
     try {
       final XFile picture = await _controller!.takePicture();
@@ -360,14 +300,11 @@ class _CaptureScreenState extends State<CaptureScreen> {
         } catch (_) {}
       }
 
-      final File imagemFinal = await _processarAltaNitidez(picture.path);
+      final File fotoOriginal = File(picture.path);
 
-      if (!await imagemFinal.exists() || await imagemFinal.length() == 0) {
+      if (!await fotoOriginal.exists() || await fotoOriginal.length() == 0) {
         if (!mounted) return;
-        setState(() {
-          _isCapturing = false;
-          _ocultandoCameraParaAnalise = false;
-        });
+        setState(() => _isCapturing = false);
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text("Falha ao processar a foto capturada."),
@@ -378,14 +315,11 @@ class _CaptureScreenState extends State<CaptureScreen> {
       }
 
       if (!mounted) return;
-      await _avancarParaAnalise(imagemFinal);
+      _prepararAjusteNaMesmaTela(fotoOriginal);
     } catch (e) {
       debugPrint("Erro ao capturar imagem: $e");
       if (mounted) {
-        setState(() {
-          _isCapturing = false;
-          _ocultandoCameraParaAnalise = false;
-        });
+        setState(() => _isCapturing = false);
       }
     }
   }
@@ -396,19 +330,13 @@ class _CaptureScreenState extends State<CaptureScreen> {
     final pickedFile = await picker.pickImage(source: ImageSource.gallery);
 
     if (pickedFile != null) {
-      setState(() {
-        _isCapturing = true;
-        _ocultandoCameraParaAnalise = true;
-      });
+      setState(() => _isCapturing = true);
       try {
         final File originalFile = File(pickedFile.path);
 
         if (!await originalFile.exists() || await originalFile.length() == 0) {
           if (!mounted) return;
-          setState(() {
-            _isCapturing = false;
-            _ocultandoCameraParaAnalise = false;
-          });
+          setState(() => _isCapturing = false);
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
               content: Text("Falha ao ler a imagem da galeria."),
@@ -419,80 +347,84 @@ class _CaptureScreenState extends State<CaptureScreen> {
         }
 
         if (!mounted) return;
-        await _avancarParaAnalise(originalFile);
+        _prepararAjusteNaMesmaTela(originalFile);
       } catch (e) {
         debugPrint("Erro ao selecionar da galeria: $e");
         if (mounted) {
-          setState(() {
-            _isCapturing = false;
-            _ocultandoCameraParaAnalise = false;
-          });
+          setState(() => _isCapturing = false);
         }
       }
     }
   }
 
-  Future<File?> _abrirVitaBleachGuide(
-    BuildContext context,
-    File imagemBase,
-  ) async {
-    return Navigator.push<File?>(
-      context,
-      PageRouteBuilder(
-        pageBuilder: (ctx, animation, secondaryAnimation) =>
-            _VitaBleachGuideScreen(
-          imageFile: imagemBase,
-          targetSize: _targetSize,
-        ),
-        transitionsBuilder: (ctx, animation, secondaryAnimation, child) {
-          return FadeTransition(
-            opacity: CurvedAnimation(parent: animation, curve: Curves.easeOut),
-            child: child,
-          );
-        },
-        transitionDuration: const Duration(milliseconds: 180),
-      ),
-    );
-  }
+  /// Recorta o enquadramento ajustado com pinça na mesma tela e segue para /analysis
+  /// (onde fica o guia de tons / seleção de BL1, BL2, BL3 e BL4).
+  Future<void> _confirmarEAvancarParaAnalise() async {
+    final File? baseFile = _fotoCapturadaParaAjuste;
+    if (baseFile == null || _isConfirmingCrop) return;
 
-  /// Passa pela tela do Vita Bleach Guide para ajuste de pinca na mascara
-  /// antes de seguir para /analysis (selecao de BL1, BL2, BL3 e BL4).
-  Future<void> _avancarParaAnalise(File imagemBase) async {
-    final File? imagemAjustada =
-        await _abrirVitaBleachGuide(context, imagemBase);
+    setState(() => _isConfirmingCrop = true);
 
-    if (imagemAjustada == null || !mounted) {
-      if (mounted) {
-        setState(() {
-          _isCapturing = false;
-          _ocultandoCameraParaAnalise = false;
-        });
+    try {
+      await Future<void>.delayed(Duration.zero);
+      if (!mounted) return;
+
+      File imagemFinal = baseFile;
+      final box =
+      _molduraAjusteKey.currentContext?.findRenderObject() as RenderBox?;
+
+      if (box != null && box.hasSize && box.size.width > 0) {
+        final outPath =
+            '${baseFile.path}_ds_ajuste_${DateTime.now().millisecondsSinceEpoch}.jpg';
+
+        final String? resultadoPath = await compute(
+          _processarMolduraEmIsolate,
+          _CropIsolateParams(
+            sourcePath: baseFile.path,
+            outPath: outPath,
+            boxW: box.size.width,
+            boxH: box.size.height,
+            matrixStorage: List<double>.from(_pinchController.value.storage),
+            targetSize: _targetSize,
+          ),
+        );
+
+        if (resultadoPath != null) {
+          imagemFinal = File(resultadoPath);
+        }
       }
-      return;
-    }
 
-    final userEmail = _obterEmailUsuarioAtual();
+      if (!await imagemFinal.exists() || await imagemFinal.length() == 0) {
+        if (!mounted) return;
+        setState(() => _isConfirmingCrop = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text("Não foi possível preparar a imagem ajustada."),
+            backgroundColor: Colors.redAccent,
+          ),
+        );
+        return;
+      }
 
-    if (!mounted) return;
-    await Navigator.pushNamed(
-      context,
-      '/analysis',
-      arguments: {
-        'image': imagemAjustada.path,
-        'userEmail': userEmail,
-      },
-    );
+      final userEmail = _obterEmailUsuarioAtual();
+      if (!mounted) return;
 
-    if (!mounted) return;
-    setState(() {
-      _isCapturing = false;
-      _ocultandoCameraParaAnalise = false;
-    });
+      await Navigator.pushNamed(
+        context,
+        '/analysis',
+        arguments: {
+          'image': imagemFinal.path,
+          'userEmail': userEmail,
+        },
+      );
 
-    if (_controller == null || !_controller!.value.isInitialized) {
-      await _initializeCamera(_selectedCameraIndex);
-    } else {
-      await _aplicarZoom(_currentZoom);
+      if (!mounted) return;
+      _voltarParaCamera();
+    } catch (e) {
+      debugPrint("Erro ao confirmar ajuste de pinça: $e");
+      if (mounted) {
+        setState(() => _isConfirmingCrop = false);
+      }
     }
   }
 
@@ -503,11 +435,158 @@ class _CaptureScreenState extends State<CaptureScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // Modo 2 (mesma tela, fundo branco limpo): foto travada para ajuste por pinça + grade
+    if (_fotoCapturadaParaAjuste != null) {
+      return Scaffold(
+        backgroundColor: Colors.white,
+        appBar: AppBar(
+          title: const Text('Ajustar Enquadramento'),
+          backgroundColor: Colors.white,
+          foregroundColor: Colors.black87,
+          elevation: 0.5,
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back),
+            onPressed: _isConfirmingCrop ? null : _voltarParaCamera,
+          ),
+          actions: [
+            IconButton(
+              tooltip: 'Resetar pinça',
+              onPressed: _isConfirmingCrop
+                  ? null
+                  : () => _pinchController.value = Matrix4.identity(),
+              icon: const Icon(Icons.refresh),
+            ),
+          ],
+        ),
+        body: SafeArea(
+          child: Column(
+            children: [
+              const Padding(
+                padding: EdgeInsets.fromLTRB(16, 12, 16, 8),
+                child: Text(
+                  'Use a pinça e arraste para centralizar o rosto e o sorriso dentro da grade.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: Colors.black87,
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              Expanded(
+                child: Center(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: AspectRatio(
+                      aspectRatio: 1 / 1,
+                      child: Container(
+                        key: _molduraAjusteKey,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF3F4F6),
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(
+                            color: const Color(0xFF5C6BC0),
+                            width: 2,
+                          ),
+                        ),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(14),
+                          child: Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              InteractiveViewer(
+                                transformationController: _pinchController,
+                                minScale: 0.8,
+                                maxScale: 4.5,
+                                boundaryMargin: const EdgeInsets.all(140),
+                                child: Image.file(
+                                  _fotoCapturadaParaAjuste!,
+                                  fit: BoxFit.contain,
+                                ),
+                              ),
+                              const IgnorePointer(
+                                child: CustomPaint(
+                                  painter: _GradeEnquadramentoPainter(
+                                    corLinha: Color(0x99FFFFFF),
+                                    espessura: 1.0,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 20),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: Colors.black87,
+                          side: const BorderSide(color: Colors.black26),
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                        onPressed: _isConfirmingCrop ? null : _voltarParaCamera,
+                        child: const Text(
+                          'Refazer',
+                          style: TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      flex: 2,
+                      child: ElevatedButton.icon(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF5C6BC0),
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                        onPressed:
+                        _isConfirmingCrop ? null : _confirmarEAvancarParaAnalise,
+                        icon: _isConfirmingCrop
+                            ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(
+                            color: Colors.white,
+                            strokeWidth: 2,
+                          ),
+                        )
+                            : const Icon(Icons.arrow_forward),
+                        label: Text(
+                          _isConfirmingCrop
+                              ? 'Preparando...'
+                              : 'Escolher Tom (BL1–BL4)',
+                          style: const TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
     if (!_isCameraInitialized || _controller == null) {
       return const Scaffold(
-        backgroundColor: Colors.black,
+        backgroundColor: Colors.white,
         body: Center(
-          child: CircularProgressIndicator(color: Colors.white),
+          child: CircularProgressIndicator(color: Color(0xFF5C6BC0)),
         ),
       );
     }
@@ -532,39 +611,23 @@ class _CaptureScreenState extends State<CaptureScreen> {
                   ),
                 ),
                 child: ClipRect(
-                  child: Visibility(
-                    visible: !_ocultandoCameraParaAnalise,
-                    maintainState: true,
-                    maintainAnimation: true,
-                    child: FittedBox(
-                      fit: BoxFit.cover,
-                      child: SizedBox(
-                        width: _controller!.value.previewSize?.height ?? 1000,
-                        height: _controller!.value.previewSize?.width ?? 1000,
-                        child: CameraPreview(_controller!),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-          if (_ocultandoCameraParaAnalise)
-            const Positioned.fill(
-              child: ColoredBox(
-                color: Colors.black,
-                child: Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
+                  child: Stack(
+                    fit: StackFit.expand,
                     children: [
-                      CircularProgressIndicator(color: Colors.white),
-                      SizedBox(height: 12),
-                      Text(
-                        'Preparando análise...',
-                        style: TextStyle(
-                          color: Colors.white70,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
+                      FittedBox(
+                        fit: BoxFit.cover,
+                        child: SizedBox(
+                          width: _controller!.value.previewSize?.height ?? 1000,
+                          height: _controller!.value.previewSize?.width ?? 1000,
+                          child: CameraPreview(_controller!),
+                        ),
+                      ),
+                      const IgnorePointer(
+                        child: CustomPaint(
+                          painter: _GradeEnquadramentoPainter(
+                            corLinha: Color(0x88FFFFFF),
+                            espessura: 1.0,
+                          ),
                         ),
                       ),
                     ],
@@ -572,6 +635,7 @@ class _CaptureScreenState extends State<CaptureScreen> {
                 ),
               ),
             ),
+          ),
           SafeArea(
             child: Column(
               children: [
@@ -616,9 +680,9 @@ class _CaptureScreenState extends State<CaptureScreen> {
                             tooltip: 'Dicas de Captura',
                             onPressed: () =>
                                 _exibirInstrucoesCapturaSeNecessario(
-                              context,
-                              forcarExibicao: true,
-                            ),
+                                  context,
+                                  forcarExibicao: true,
+                                ),
                           ),
                         ],
                       ),
@@ -639,13 +703,13 @@ class _CaptureScreenState extends State<CaptureScreen> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Icon(
-                        Icons.crop_square_rounded,
+                        Icons.grid_on_rounded,
                         color: Colors.amberAccent,
                         size: 17,
                       ),
                       SizedBox(width: 7),
                       Text(
-                        'Ajuste e centralize o rosto nesta máscara!',
+                        'Alinhe o rosto e o sorriso na grade!',
                         style: TextStyle(
                           color: Colors.white,
                           fontSize: 12.5,
@@ -677,7 +741,7 @@ class _CaptureScreenState extends State<CaptureScreen> {
                           selectedColor: Colors.amberAccent,
                           backgroundColor: Colors.black.withOpacity(0.65),
                           onSelected:
-                              _isCapturing ? null : (_) => _aplicarZoom(z),
+                          _isCapturing ? null : (_) => _aplicarZoom(z),
                         ),
                       ),
                   ],
@@ -701,29 +765,29 @@ class _CaptureScreenState extends State<CaptureScreen> {
                 _isCapturing
                     ? const CircularProgressIndicator(color: Colors.white)
                     : GestureDetector(
-                        onTap: _captureDirectFast,
-                        child: Container(
-                          height: 75,
-                          width: 75,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            border: Border.all(color: Colors.white, width: 4),
-                            color: const Color(0xFF5C6BC0),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withOpacity(0.4),
-                                blurRadius: 8,
-                                spreadRadius: 2,
-                              ),
-                            ],
-                          ),
-                          child: const Icon(
-                            Icons.camera_alt,
-                            color: Colors.white,
-                            size: 34,
-                          ),
+                  onTap: _captureDirectFast,
+                  child: Container(
+                    height: 75,
+                    width: 75,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(color: Colors.white, width: 4),
+                      color: const Color(0xFF5C6BC0),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withOpacity(0.4),
+                          blurRadius: 8,
+                          spreadRadius: 2,
                         ),
-                      ),
+                      ],
+                    ),
+                    child: const Icon(
+                      Icons.camera_alt,
+                      color: Colors.white,
+                      size: 34,
+                    ),
+                  ),
+                ),
                 FloatingActionButton(
                   heroTag: 'btnSwitchCamera',
                   backgroundColor: Colors.grey[800],
@@ -739,313 +803,34 @@ class _CaptureScreenState extends State<CaptureScreen> {
   }
 }
 
-class _VitaBleachGuideScreen extends StatefulWidget {
-  final File imageFile;
-  final int targetSize;
+class _GradeEnquadramentoPainter extends CustomPainter {
+  final Color corLinha;
+  final double espessura;
 
-  const _VitaBleachGuideScreen({
-    required this.imageFile,
-    required this.targetSize,
+  const _GradeEnquadramentoPainter({
+    required this.corLinha,
+    required this.espessura,
   });
 
   @override
-  State<_VitaBleachGuideScreen> createState() => _VitaBleachGuideScreenState();
-}
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = corLinha
+      ..strokeWidth = espessura;
 
-class _VitaBleachGuideScreenState extends State<_VitaBleachGuideScreen> {
-  static const String _kHideVitaGuideTipKey = 'ocultar_instrucoes_vita_guide';
+    final double w = size.width;
+    final double h = size.height;
 
-  final TransformationController _transformationController =
-      TransformationController();
-  final GlobalKey _molduraKey = GlobalKey();
-  bool _salvando = false;
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _exibirDicaPincaSeNecessario(forcarExibicao: false);
-    });
+    canvas.drawLine(Offset(w / 3, 0), Offset(w / 3, h), paint);
+    canvas.drawLine(Offset(2 * w / 3, 0), Offset(2 * w / 3, h), paint);
+    canvas.drawLine(Offset(0, h / 3), Offset(w, h / 3), paint);
+    canvas.drawLine(Offset(0, 2 * h / 3), Offset(w, 2 * h / 3), paint);
   }
 
   @override
-  void dispose() {
-    _transformationController.dispose();
-    super.dispose();
-  }
-
-  Future<void> _exibirDicaPincaSeNecessario({
-    required bool forcarExibicao,
-  }) async {
-    final boxUser = Hive.box('box_usuario');
-    if (!forcarExibicao) {
-      final bool ocultar =
-          (boxUser.get(_kHideVitaGuideTipKey, defaultValue: false) as bool);
-      if (ocultar || !mounted) return;
-    }
-
-    if (!mounted) return;
-    bool naoMostrar =
-        (boxUser.get(_kHideVitaGuideTipKey, defaultValue: false) as bool);
-
-    await showDialog<void>(
-      context: context,
-      barrierDismissible: true,
-      barrierColor: Colors.black54,
-      builder: (ctx) {
-        return StatefulBuilder(
-          builder: (dialogCtx, setModalState) {
-            return AlertDialog(
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-              ),
-              title: const Row(
-                children: [
-                  Icon(Icons.pinch_outlined, color: Color(0xFF5C6BC0)),
-                  SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      'Vita Bleach Guide',
-                      style: TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              content: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'Use o gesto de pinça e ajuste para encaixar o rosto dentro da máscara, '
-                    'focando a região central do rosto sem cobrir olhos, bochechas ou boca '
-                    'e evitando sobras do fundo "Somente o Rosto!".',
-                    style: TextStyle(fontSize: 13.5, height: 1.4),
-                  ),
-                  const SizedBox(height: 12),
-                  InkWell(
-                    onTap: () async {
-                      final novoValor = !naoMostrar;
-                      setModalState(() => naoMostrar = novoValor);
-                      await boxUser.put(_kHideVitaGuideTipKey, novoValor);
-                    },
-                    child: Row(
-                      children: [
-                        Checkbox(
-                          value: naoMostrar,
-                          activeColor: const Color(0xFF5C6BC0),
-                          visualDensity: VisualDensity.compact,
-                          onChanged: (val) async {
-                            final novoValor = val ?? false;
-                            setModalState(() => naoMostrar = novoValor);
-                            await boxUser.put(_kHideVitaGuideTipKey, novoValor);
-                          },
-                        ),
-                        const Expanded(
-                          child: Text(
-                            'Não mostrar novamente',
-                            style: TextStyle(
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(ctx),
-                  child: const Text('Entendi'),
-                ),
-              ],
-            );
-          },
-        );
-      },
-    );
-  }
-
-  Future<void> _confirmarEnquadramento() async {
-    if (_salvando) return;
-    setState(() => _salvando = true);
-
-    final Stopwatch sw = Stopwatch()..start();
-
-    try {
-      await Future<void>.delayed(Duration.zero);
-      if (!mounted) return;
-
-      final box = _molduraKey.currentContext?.findRenderObject() as RenderBox?;
-
-      File arquivoResultado = widget.imageFile;
-
-      if (box != null && box.hasSize && box.size.width > 0) {
-        final outPath =
-            '${widget.imageFile.path}_vita_guia_${DateTime.now().millisecondsSinceEpoch}.jpg';
-
-        final String? resultadoPath = await compute(
-          _processarMolduraEmIsolate,
-          _CropIsolateParams(
-            sourcePath: widget.imageFile.path,
-            outPath: outPath,
-            boxW: box.size.width,
-            boxH: box.size.height,
-            matrixStorage:
-                List<double>.from(_transformationController.value.storage),
-            targetSize: widget.targetSize,
-          ),
-        );
-
-        if (resultadoPath != null) {
-          arquivoResultado = File(resultadoPath);
-        }
-      }
-
-      const int minVisibleMs = 350;
-      final int elapsedMs = sw.elapsedMilliseconds;
-      if (elapsedMs < minVisibleMs) {
-        await Future<void>.delayed(
-          Duration(milliseconds: minVisibleMs - elapsedMs),
-        );
-      }
-
-      if (!mounted) return;
-      Navigator.pop(context, arquivoResultado);
-    } catch (e) {
-      debugPrint("Erro ao recortar no Vita Bleach Guide: $e");
-      const int minVisibleMs = 350;
-      final int elapsedMs = sw.elapsedMilliseconds;
-      if (elapsedMs < minVisibleMs) {
-        await Future<void>.delayed(
-          Duration(milliseconds: minVisibleMs - elapsedMs),
-        );
-      }
-      if (!mounted) return;
-      Navigator.pop(context, widget.imageFile);
-    } finally {
-      sw.stop();
-      if (mounted) setState(() => _salvando = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.black,
-      appBar: AppBar(
-        title: const Text('Vita Bleach Guide'),
-        backgroundColor: const Color(0xFF5C6BC0),
-        foregroundColor: Colors.white,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
-          onPressed: _salvando ? null : () => Navigator.pop(context, null),
-        ),
-        actions: [
-          IconButton(
-            tooltip: 'Como ajustar com a pinça',
-            icon: const Icon(Icons.help_outline),
-            onPressed: _salvando
-                ? null
-                : () => _exibirDicaPincaSeNecessario(forcarExibicao: true),
-          ),
-          IconButton(
-            tooltip: 'Resetar enquadramento',
-            onPressed: _salvando
-                ? null
-                : () => _transformationController.value = Matrix4.identity(),
-            icon: const Icon(Icons.refresh),
-          ),
-        ],
-      ),
-      body: SafeArea(
-        child: Column(
-          children: [
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-              child: Text(
-                'Ajuste com os dedos "pinça" para focar somente o rosto dentro da máscara, evitando sobras ao fundo.',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: Colors.white70,
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ),
-            Expanded(
-              child: Center(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: AspectRatio(
-                    aspectRatio: 1 / 1,
-                    child: Container(
-                      key: _molduraKey,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF111827),
-                        borderRadius: BorderRadius.circular(18),
-                        border: Border.all(
-                          color: Colors.amberAccent,
-                          width: 2.5,
-                        ),
-                      ),
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(16),
-                        child: InteractiveViewer(
-                          transformationController: _transformationController,
-                          minScale: 0.7,
-                          maxScale: 4.0,
-                          boundaryMargin: const EdgeInsets.all(120),
-                          child: Image.file(
-                            widget.imageFile,
-                            fit: BoxFit.contain,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
-              child: SizedBox(
-                width: double.infinity,
-                child: ElevatedButton.icon(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF5C6BC0),
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                  onPressed: _salvando ? null : _confirmarEnquadramento,
-                  icon: _salvando
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(
-                            color: Colors.white,
-                            strokeWidth: 2,
-                          ),
-                        )
-                      : const Icon(Icons.arrow_forward),
-                  label: Text(
-                    _salvando ? 'Aplicando...' : 'Seguir para a simulação',
-                    style: const TextStyle(fontWeight: FontWeight.bold),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
+  bool shouldRepaint(covariant _GradeEnquadramentoPainter oldDelegate) {
+    return oldDelegate.corLinha != corLinha ||
+        oldDelegate.espessura != espessura;
   }
 }
 
@@ -1074,7 +859,7 @@ class _ModalInstrucoesLeituraState extends State<_ModalInstrucoesLeitura>
     super.initState();
     final boxUser = Hive.box('box_usuario');
     _naoMostrarNovamente =
-        (boxUser.get(widget.hideKey, defaultValue: false) as bool);
+    (boxUser.get(widget.hideKey, defaultValue: false) as bool);
 
     _blinkController = AnimationController(
       vsync: this,
@@ -1171,20 +956,20 @@ class _ModalInstrucoesLeituraState extends State<_ModalInstrucoesLeitura>
             const _ItemDicaCompacta(
               icone: Icons.straighten,
               texto:
-                  'Distância de 40 a 60 cm para pegar o rosto inteiro (minimizando sobra de objetos ao fundo).',
+              'Distância de 40 a 60 cm para pegar o rosto inteiro (minimizando sobra de objetos ao fundo).',
             ),
             const SizedBox(height: 9),
             const _ItemDicaCompacta(
               icone: Icons.sentiment_satisfied_alt,
               texto:
-                  'Mantenha os dentes ligeiramente entreabertos (sem encostar superior com inferior) e com boa luz frontal.',
+              'Mantenha os dentes ligeiramente entreabertos (sem encostar superior com inferior) e com boa luz frontal.',
             ),
             const SizedBox(height: 9),
             const _ItemDicaCompacta(
               icone: Icons.verified_user_outlined,
               destaque: true,
               texto:
-                  'Melhor opção: para maior nitidez e detalhes, fotografe com a câmera traseira do celular em 2x e selecione a foto na opção galeria do App.',
+              'Melhor opção: para maior nitidez e detalhes, fotografe com a câmera traseira do celular em 2x e selecione a foto na opção galeria do App.',
             ),
             const SizedBox(height: 10),
             InkWell(
@@ -1256,12 +1041,12 @@ class _ItemDicaCompacta extends StatelessWidget {
           : EdgeInsets.zero,
       decoration: destaque
           ? BoxDecoration(
-              color: const Color(0xFF5C6BC0).withOpacity(0.08),
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(
-                color: const Color(0xFF5C6BC0).withOpacity(0.35),
-              ),
-            )
+        color: const Color(0xFF5C6BC0).withOpacity(0.08),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(
+          color: const Color(0xFF5C6BC0).withOpacity(0.35),
+        ),
+      )
           : null,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1272,7 +1057,7 @@ class _ItemDicaCompacta extends StatelessWidget {
               icone,
               size: 18,
               color:
-                  destaque ? const Color(0xFF3F51B5) : const Color(0xFF5C6BC0),
+              destaque ? const Color(0xFF3F51B5) : const Color(0xFF5C6BC0),
             ),
           ),
           const SizedBox(width: 8),

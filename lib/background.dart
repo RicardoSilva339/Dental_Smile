@@ -8,24 +8,17 @@ class Background extends StatelessWidget {
   const Background({
     super.key,
     required this.child,
-    this.imagePath = 'assets/images/antes_depois.jpg', // padrão
-    this.opacity = 0.9, // intensidade equilibrada
+    this.imagePath = 'assets/images/antes_depois.jpg',
+    this.opacity = 0.9,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        Opacity(
-          opacity: opacity,
-          child: Image.asset(
-            imagePath,
-            fit: BoxFit.cover,
-          ),
-        ),
-        child,
-      ],
+    return Container(
+      color: Colors.white,
+      width: double.infinity,
+      height: double.infinity,
+      child: child,
     );
   }
 }

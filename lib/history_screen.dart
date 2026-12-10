@@ -1,7 +1,6 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:hive_flutter/hive_flutter.dart';
-import 'background.dart';
 
 class HistoryScreen extends StatefulWidget {
   const HistoryScreen({super.key});
@@ -13,7 +12,7 @@ class HistoryScreen extends StatefulWidget {
 class _HistoryScreenState extends State<HistoryScreen> {
   late Box _box;
 
-  // 🎛️ Variáveis de controle para o modo de seleção múltipla via Long Press / Checkbox
+  // Variáveis de controle para o modo de seleção múltipla via Long Press / Checkbox
   bool _modoSelecao = false;
   final Set<dynamic> _chavesSelecionadas = {};
 
@@ -23,13 +22,13 @@ class _HistoryScreenState extends State<HistoryScreen> {
     _box = Hive.box('simulacoes');
   }
 
-  // 🔍 Retorna a chave do utilizador logado no Hive (e-mail) ou string vazia se deslogado (convidado)
+  // Retorna a chave do utilizador logado no Hive (e-mail) ou string vazia se deslogado (convidado)
   String _obterEmailUsuarioAtual() {
     final boxUser = Hive.box('box_usuario');
     return boxUser.get('email', defaultValue: '') as String;
   }
 
-  // 🧹 Menu inteligente de opções de limpeza (Seleção, Unitário/Deslizar, Filtro por tempo ou Limpeza total)
+  // Menu inteligente de opções de limpeza (Seleção, Unitário/Deslizar, Filtro por tempo ou Limpeza total)
   void _mostrarOpcoesLimpeza() {
     showDialog(
       context: context,
@@ -39,7 +38,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
           children: [
             Icon(Icons.cleaning_services, color: Color(0xFF5C6BC0)),
             SizedBox(width: 8),
-            Text('Gerir Histórico', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+            Text('Gerir Histórico',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
           ],
         ),
         content: SingleChildScrollView(
@@ -47,9 +47,11 @@ class _HistoryScreenState extends State<HistoryScreen> {
             mainAxisSize: MainAxisSize.min,
             children: [
               ListTile(
-                leading: const Icon(Icons.check_box_outlined, color: Color(0xFF5C6BC0)),
+                leading: const Icon(Icons.check_box_outlined,
+                    color: Color(0xFF5C6BC0)),
                 title: const Text('Selecionar simulações'),
-                subtitle: const Text('Marca vários itens para apagar de uma vez'),
+                subtitle:
+                const Text('Marca vários itens para apagar de uma vez'),
                 onTap: () {
                   Navigator.pop(ctx);
                   setState(() {
@@ -62,21 +64,25 @@ class _HistoryScreenState extends State<HistoryScreen> {
               ListTile(
                 leading: const Icon(Icons.swipe_left, color: Colors.teal),
                 title: const Text('Apagar item / Deslizar'),
-                subtitle: const Text('Arraste o card para a esquerda ou segure para marcar'),
+                subtitle: const Text(
+                    'Arraste o card para a esquerda ou segure para marcar'),
                 onTap: () {
                   Navigator.pop(ctx);
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(
-                      content: Text('Arraste uma simulação para a esquerda ou segure para selecionar.'),
+                      content: Text(
+                          'Arraste uma simulação para a esquerda ou segure para selecionar.'),
                     ),
                   );
                 },
               ),
               const Divider(),
               ListTile(
-                leading: const Icon(Icons.history_toggle_off, color: Colors.orange),
+                leading:
+                const Icon(Icons.history_toggle_off, color: Colors.orange),
                 title: const Text('Apagar com mais de 30 dias'),
-                subtitle: const Text('Liberta espaço removendo registos antigos'),
+                subtitle:
+                const Text('Liberta espaço removendo registos antigos'),
                 onTap: () {
                   Navigator.pop(ctx);
                   _apagarSimulacoesAntigas(30);
@@ -86,7 +92,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
               ListTile(
                 leading: const Icon(Icons.delete_sweep, color: Colors.red),
                 title: const Text('Limpar Meu Histórico'),
-                subtitle: const Text('Apaga todas as simulações da conta ativa'),
+                subtitle:
+                const Text('Apaga todas as simulações da conta ativa'),
                 onTap: () {
                   Navigator.pop(ctx);
                   _confirmarLimpezaTotal();
@@ -99,7 +106,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
     );
   }
 
-  // 🗑️ Apaga os itens marcados manualmente pelo usuário no modo de seleção
+  // Apaga os itens marcados manualmente pelo usuário no modo de seleção
   Future<void> _apagarItensSelecionados() async {
     if (_chavesSelecionadas.isEmpty) return;
 
@@ -108,7 +115,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: const Text('Apagar Selecionados'),
-        content: Text('Deseja apagar as ${_chavesSelecionadas.length} simulações selecionadas?'),
+        content: Text(
+            'Deseja apagar as ${_chavesSelecionadas.length} simulações selecionadas?'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
@@ -118,7 +126,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
             style: ElevatedButton.styleFrom(
               backgroundColor: Colors.red,
               foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10)),
             ),
             onPressed: () async {
               await _box.deleteAll(_chavesSelecionadas);
@@ -129,7 +138,9 @@ class _HistoryScreenState extends State<HistoryScreen> {
               });
               if (mounted) {
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Simulações selecionadas removidas com sucesso!')),
+                  const SnackBar(
+                      content: Text(
+                          'Simulações selecionadas removidas com sucesso!')),
                 );
               }
             },
@@ -140,7 +151,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
     );
   }
 
-  // ⏳ Filtra e apaga apenas os registos mais antigos do e-mail ativo
+  // Filtra e apaga apenas os registos mais antigos do e-mail ativo
   Future<void> _apagarSimulacoesAntigas(int diasLimite) async {
     final emailAtual = _obterEmailUsuarioAtual();
     final agora = DateTime.now();
@@ -171,19 +182,22 @@ class _HistoryScreenState extends State<HistoryScreen> {
       await _box.deleteAll(chavesParaApagar);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('${chavesParaApagar.length} simulações com mais de $diasLimite dias foram removidas.')),
+          SnackBar(
+              content: Text(
+                  '${chavesParaApagar.length} simulações com mais de $diasLimite dias foram removidas.')),
         );
       }
     } else {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Nenhuma simulação com mais de 30 dias encontrada.')),
+          const SnackBar(
+              content: Text('Nenhuma simulação com mais de 30 dias encontrada.')),
         );
       }
     }
   }
 
-  // ⚠️ Confirmação antes de apagar todo o histórico do e-mail ativo
+  // Confirmação antes de apagar todo o histórico do e-mail ativo
   void _confirmarLimpezaTotal() {
     final emailAtual = _obterEmailUsuarioAtual();
 
@@ -192,7 +206,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: const Text('Apagar Histórico Ativo?'),
-        content: const Text('Esta ação apagará todas as simulações salvas nesta sessão. Deseja continuar?'),
+        content: const Text(
+            'Esta ação apagará todas as simulações salvas nesta sessão. Deseja continuar?'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
@@ -202,7 +217,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
             style: ElevatedButton.styleFrom(
               backgroundColor: Colors.red,
               foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10)),
             ),
             onPressed: () async {
               final chavesParaApagar = <dynamic>[];
@@ -241,8 +257,11 @@ class _HistoryScreenState extends State<HistoryScreen> {
     final emailAtual = _obterEmailUsuarioAtual();
 
     return Scaffold(
+      backgroundColor: Colors.white,
       appBar: AppBar(
-        title: Text(_modoSelecao ? '${_chavesSelecionadas.length} selecionadas' : 'Histórico de Simulações'),
+        title: Text(_modoSelecao
+            ? '${_chavesSelecionadas.length} selecionadas'
+            : 'Histórico de Simulações'),
         backgroundColor: const Color(0xFF5C6BC0),
         foregroundColor: Colors.white,
         leading: _modoSelecao
@@ -271,11 +290,11 @@ class _HistoryScreenState extends State<HistoryScreen> {
             ),
         ],
       ),
-      body: Background(
+      body: SafeArea(
         child: ValueListenableBuilder(
           valueListenable: _box.listenable(),
           builder: (context, Box box, _) {
-            // 🔒 Filtra dinamicamente as simulações pertencentes ao e-mail logado
+            // Filtra dinamicamente as simulações pertencentes ao e-mail logado
             final simuFiltradas = [];
 
             for (var i = 0; i < box.length; i++) {
@@ -286,7 +305,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                 final key = box.keyAt(i);
 
                 if (emailDono == emailAtual) {
-                  item['hiveKey'] = key; // Anexa a chave para exclusão
+                  item['hiveKey'] = key;
                   simuFiltradas.add(item);
                 }
               }
@@ -295,13 +314,21 @@ class _HistoryScreenState extends State<HistoryScreen> {
             if (simuFiltradas.isEmpty) {
               return Center(
                 child: Padding(
-                  padding: const EdgeInsets.all(20.0),
-                  child: Text(
-                    emailAtual.isEmpty
-                        ? 'Nenhuma simulação no modo visitante.\nFaça login para acessar o seu histórico.'
-                        : 'Nenhuma simulação encontrada para a conta:\n$emailAtual',
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(fontSize: 16, color: Colors.white70),
+                  padding: const EdgeInsets.all(24.0),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.history, size: 52, color: Colors.grey.shade400),
+                      const SizedBox(height: 12),
+                      Text(
+                        emailAtual.isEmpty
+                            ? 'Nenhuma simulação no modo visitante.\nFaça login para acessar o seu histórico.'
+                            : 'Nenhuma simulação encontrada para a conta:\n$emailAtual',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                            fontSize: 15, color: Colors.black54, height: 1.4),
+                      ),
+                    ],
                   ),
                 ),
               );
@@ -332,25 +359,30 @@ class _HistoryScreenState extends State<HistoryScreen> {
                       color: Colors.red.shade700,
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    child: const Icon(Icons.delete, color: Colors.white, size: 28),
+                    child:
+                    const Icon(Icons.delete, color: Colors.white, size: 28),
                   ),
                   confirmDismiss: (direction) async {
                     return await showDialog(
                       context: context,
                       builder: (ctx) => AlertDialog(
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16)),
                         title: const Text('Excluir Simulação'),
-                        content: Text('Deseja apagar a simulação $simulationId do histórico?'),
+                        content: Text(
+                            'Deseja apagar a simulação $simulationId do histórico?'),
                         actions: [
                           TextButton(
                             onPressed: () => Navigator.pop(ctx, false),
-                            child: const Text('Cancelar', style: TextStyle(color: Colors.grey)),
+                            child: const Text('Cancelar',
+                                style: TextStyle(color: Colors.grey)),
                           ),
                           ElevatedButton(
                             style: ElevatedButton.styleFrom(
                               backgroundColor: Colors.red,
                               foregroundColor: Colors.white,
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                              shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(10)),
                             ),
                             onPressed: () => Navigator.pop(ctx, true),
                             child: const Text('Excluir'),
@@ -362,15 +394,24 @@ class _HistoryScreenState extends State<HistoryScreen> {
                   onDismissed: (direction) {
                     box.delete(key);
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Simulação removida do histórico.')),
+                      const SnackBar(
+                          content: Text('Simulação removida do histórico.')),
                     );
                   },
                   child: Card(
+                    elevation: 1.5,
                     margin: const EdgeInsets.only(bottom: 12),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
+                      side: BorderSide(
+                        color: estaSelecionado
+                            ? const Color(0xFF5C6BC0)
+                            : Colors.grey.shade300,
+                      ),
                     ),
-                    color: estaSelecionado ? Colors.indigo.shade50 : Colors.white,
+                    color: estaSelecionado
+                        ? Colors.indigo.shade50
+                        : const Color(0xFFF9FAFB),
                     child: ListTile(
                       contentPadding: const EdgeInsets.all(12),
                       leading: _modoSelecao
@@ -387,7 +428,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
                           });
                         },
                       )
-                          : (processedPath != null && File(processedPath).existsSync()
+                          : (processedPath != null &&
+                          File(processedPath).existsSync()
                           ? ClipRRect(
                         borderRadius: BorderRadius.circular(8),
                         child: Image.file(
@@ -397,10 +439,13 @@ class _HistoryScreenState extends State<HistoryScreen> {
                           fit: BoxFit.cover,
                         ),
                       )
-                          : const Icon(Icons.image, size: 40, color: Colors.grey)),
+                          : const Icon(Icons.image,
+                          size: 40, color: Colors.grey)),
                       title: Text(
                         'ID: $simulationId',
-                        style: const TextStyle(fontWeight: FontWeight.bold),
+                        style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            color: Colors.black87),
                       ),
                       subtitle: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -408,19 +453,22 @@ class _HistoryScreenState extends State<HistoryScreen> {
                           if (dateStr.isNotEmpty)
                             Text(
                               'Data: ${dateStr.split('T')[0]}',
-                              style: const TextStyle(fontSize: 12, color: Colors.grey),
+                              style: const TextStyle(
+                                  fontSize: 12, color: Colors.black54),
                             ),
                           Text(
                             'Obs: $notes',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 12),
+                            style: const TextStyle(
+                                fontSize: 12, color: Colors.black87),
                           ),
                         ],
                       ),
                       trailing: _modoSelecao
                           ? null
-                          : const Icon(Icons.arrow_forward_ios, size: 16),
+                          : const Icon(Icons.arrow_forward_ios,
+                          size: 16, color: Colors.black54),
                       onTap: () {
                         if (_modoSelecao) {
                           setState(() {
