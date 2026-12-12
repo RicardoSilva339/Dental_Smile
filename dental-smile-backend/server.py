@@ -1,5 +1,6 @@
 import os
 import io
+import re
 import random
 import base64
 import hashlib
@@ -17,18 +18,19 @@ from PIL import Image, ImageOps
 app = Flask(__name__)
 
 # ==============================================================================
-# BANCO DE CURADORIA, AUDITORIA DE SEEDS E MODO LABORATÓRIO (DENTAL SMILE)
+# BANCO DE CURADORIA, AUDITORIA DE COMBINACOES E MODO LABORATORIO (DENTAL SMILE)
 # ==============================================================================
-PROMPT_VERSION_PADRAO = "v1.2-calibracao-bl2-bl4-4mp-diastema"
-RESOLUCAO_PADRAO = "2 MP"
+PROMPT_GOLD_HASH = "72574d78fc25"
+PROMPT_VERSION_PADRAO = "v1.2-gold-72574d78fc25"
+RESOLUCAO_PADRAO = "4 MP"
 SEED_GOLD = 561870
 
 USAR_POOL_PREMIUM = False
 SEED_FIXA_TESTE = SEED_GOLD
 
-# Modo Laboratório: permite variar seed, prompt_version e resolution em testes controlados
-LAB_MODE = True
-LAB_COBRAR_CREDITOS = False
+# Protecao por variaveis de ambiente: em producao LAB_MODE inicia False e cobra creditos
+LAB_MODE = (os.environ.get("LAB_MODE", "false").strip().lower() == "true")
+LAB_COBRAR_CREDITOS = (os.environ.get("LAB_COBRAR_CREDITOS", "true").strip().lower() == "true")
 
 # Parametros estatisticos de curadoria
 MIN_AVALIACOES_DECISAO = 5
@@ -36,7 +38,7 @@ MIN_AVALIACOES_AUTO_PROMOCAO = 10
 MEDIA_PRIOR_BAYESIANA = 4.0
 
 SEEDS_PREMIUM_INICIAIS = [
-    (SEED_GOLD, "OURO", "DS-111 / DS-112: fechamento total de diastema, BL1 real, face 100% preservada"),
+    (SEED_GOLD, "OURO", "DS-104 / DS-105 / DS-111 / DS-112: fechamento de diastema e estabilidade com prompt v1.2"),
     (677438, "OBSERVACAO", "DS-104/105: excelente cor e alinhamento (validar no prompt curto)"),
     (965732, "OBSERVACAO", "DS-104/105: excelente cor e alinhamento (validar no prompt curto)"),
 ]
@@ -45,6 +47,14 @@ SEEDS_BLOQUEADAS_INICIAIS = [
     (196772, "BLOQUEADA", "Simulacao #3 (DS-101, 4MP): nao fechou diastema central"),
     (222222, "BLOQUEADA", "Gerou barba fantasma e alteracoes faciais"),
     (333333, "BLOQUEADA", "Resultados clinicos inconsistentes"),
+]
+
+COMBINACOES_INICIAIS = [
+    ("DS-104", SEED_GOLD, PROMPT_GOLD_HASH, RESOLUCAO_PADRAO, "OURO", "Combinacao ouro inicial: fechamento de diastema e estabilidade em 4 MP", True),
+]
+
+CASOS_INICIAIS = [
+    ("DS-104", "Diastema Central", "DIASTEMA", "Caso de referencia para fechamento de diastema interincisal"),
 ]
 
 SEEDS_PREMIUM = [item[0] for item in SEEDS_PREMIUM_INICIAIS]
@@ -235,8 +245,18 @@ def normalizar_prompt_version(raw_ver):
         return PROMPT_VERSION_PADRAO
     return PROMPT_VERSION_PADRAO
 
+def normalizar_caso_referencia(raw_caso):
+    """Padroniza codigos clinicos (ex: 'ds104', 'DS 104', 'ds-104' -> 'DS-104')."""
+    texto = str(raw_caso or "").strip().upper()
+    if not texto:
+        return ""
+    m = re.match(r"^([A-Z]{2,6})[\s\-_]*(\d{1,6})$", texto)
+    if m:
+        return f"{m.group(1)}-{m.group(2)}"[:40]
+    return re.sub(r"\s+", "-", texto)[:40]
+
 # ==============================================================================
-# VERSOES DE PROMPT PARA EXPERIMENTOS CONTROLADOS (v1.0 / v1.1 / v1.2)
+# TEMPLATES DE PROMPT CONGELADOS (HASH DETERMINISTICO POR TEMPLATE)
 # ==============================================================================
 DESCRICAO_COR_CURTA = {
     'bl1': "BL1 ultra bright white porcelain veneers.",
@@ -245,19 +265,13 @@ DESCRICAO_COR_CURTA = {
     'bl4': "BL4 warm natural ivory porcelain veneers, soft natural shade, not stark white.",
 }
 
-def montar_prompt_por_versao(selected_color, versao_efetiva):
-    cor_norm = normalizar_cor_bl(selected_color)
-    cor_linha = DESCRICAO_COR_CURTA.get(cor_norm, DESCRICAO_COR_CURTA['bl2'])
-
-    if versao_efetiva == "v1.0":
-        return f"""Dental veneer simulation.
+PROMPT_TEMPLATE_V1_0 = """Dental veneer simulation.
 
 {cor_linha}
 
 Preserve face, lips, gingiva, and natural facial proportions."""
 
-    if versao_efetiva == "v1.1":
-        return f"""Dental veneer simulation.
+PROMPT_TEMPLATE_V1_1 = """Dental veneer simulation.
 Close visible diastemas and align upper incisors naturally.
 
 {cor_linha}
@@ -265,8 +279,7 @@ Close visible diastemas and align upper incisors naturally.
 Modify visible teeth only.
 Preserve face, lips, and gingiva."""
 
-    # v1.2 (padrao atual com prioridade explicita para fechar diastema interincisal)
-    return f"""Dental veneer simulation.
+PROMPT_TEMPLATE_V1_2_GOLD = """Dental veneer simulation.
 
 Priority task: close interincisal diastema completely.
 Do not leave any visible space between upper central incisors.
@@ -285,8 +298,130 @@ Preserve face.
 Preserve lips.
 Preserve gingiva."""
 
-def calcular_prompt_hash(prompt_text):
-    return hashlib.sha256(prompt_text.encode("utf-8")).hexdigest()[:12]
+def obter_template_por_versao(versao_efetiva):
+    if versao_efetiva == "v1.0":
+        return PROMPT_TEMPLATE_V1_0
+    if versao_efetiva == "v1.1":
+        return PROMPT_TEMPLATE_V1_1
+    return PROMPT_TEMPLATE_V1_2_GOLD
+
+def calcular_prompt_hash_template(prompt_template):
+    """Hash imutavel do template; para v1.2-gold preserva exatamente 72574d78fc25."""
+    if prompt_template == PROMPT_TEMPLATE_V1_2_GOLD:
+        return PROMPT_GOLD_HASH
+    bl1_render = prompt_template.replace("{cor_linha}", DESCRICAO_COR_CURTA['bl1'])
+    return hashlib.sha256(bl1_render.encode("utf-8")).hexdigest()[:12]
+
+def renderizar_prompt(prompt_template, selected_color):
+    cor_norm = normalizar_cor_bl(selected_color)
+    cor_linha = DESCRICAO_COR_CURTA.get(cor_norm, DESCRICAO_COR_CURTA['bl2'])
+    if "{cor_linha}" in prompt_template:
+        return prompt_template.replace("{cor_linha}", cor_linha)
+    return prompt_template
+
+def registrar_prompt_catalogo(cur, p_hash, versao, prompt_template=None, descricao=None):
+    if not p_hash:
+        return
+    is_gold = (p_hash == PROMPT_GOLD_HASH)
+    desc_final = descricao or f"Prompt {versao or 'custom'} (hash {p_hash})"
+    cur.execute("""
+        INSERT INTO prompt_catalogo (hash, versao, descricao, prompt_template, e_ouro, ativo)
+        VALUES (%s, %s, %s, %s, %s, TRUE)
+        ON CONFLICT (hash) DO UPDATE SET
+            versao = COALESCE(EXCLUDED.versao, prompt_catalogo.versao),
+            prompt_template = COALESCE(prompt_catalogo.prompt_template, EXCLUDED.prompt_template),
+            e_ouro = (prompt_catalogo.e_ouro OR EXCLUDED.e_ouro);
+    """, (p_hash, versao, desc_final, prompt_template, is_gold))
+
+def buscar_prompt_por_hash(p_hash):
+    """Carrega o template congelado diretamente do PostgreSQL pelo hash imutavel."""
+    hash_limpo = str(p_hash or "").strip()
+    if not hash_limpo:
+        return None
+    try:
+        conn = get_db_connection()
+        with conn:
+            with conn.cursor() as cur:
+                cur.execute("""
+                    SELECT hash, versao, descricao, prompt_template, e_ouro
+                    FROM prompt_catalogo
+                    WHERE hash = %s AND ativo = TRUE
+                    LIMIT 1;
+                """, (hash_limpo,))
+                row = cur.fetchone()
+        conn.close()
+        if not row or not row[3]:
+            return None
+        return {
+            "hash": row[0],
+            "versao": row[1] or PROMPT_VERSION_PADRAO,
+            "descricao": row[2],
+            "prompt_template": row[3],
+            "e_ouro": bool(row[4])
+        }
+    except Exception as e:
+        print(f"Aviso ao carregar prompt '{hash_limpo}' do catalogo: {e}")
+        return None
+
+def registrar_historico_combinacao(cur, caso_ref, seed_val, p_hash, res_norm, acao, classificacao_nova, ativa_nova, origem, motivo):
+    cur.execute("""
+        INSERT INTO combinacao_catalogo_historico (
+            caso_referencia, seed, prompt_hash, resolution,
+            acao, classificacao_nova, ativa_nova, origem, motivo
+        )
+        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s);
+    """, (caso_ref or "", seed_val, p_hash, res_norm, acao, classificacao_nova, ativa_nova, origem, motivo or ""))
+
+def buscar_melhor_combinacao_caso(caso_referencia):
+    """Selecionador inteligente: busca combinacao OURO/PREMIUM/OBSERVACAO ativa para o caso clinico."""
+    caso_limpo = normalizar_caso_referencia(caso_referencia)
+    if not caso_limpo:
+        return None
+    try:
+        conn = get_db_connection()
+        with conn:
+            with conn.cursor() as cur:
+                cur.execute("""
+                    SELECT
+                        cc.caso_referencia,
+                        cc.seed,
+                        cc.prompt_hash,
+                        cc.resolution,
+                        cc.classificacao,
+                        pc.versao,
+                        pc.prompt_template
+                    FROM combinacao_catalogo cc
+                    LEFT JOIN prompt_catalogo pc ON pc.hash = cc.prompt_hash
+                    WHERE cc.ativa = TRUE
+                      AND cc.classificacao IN ('OURO', 'PREMIUM', 'OBSERVACAO')
+                      AND cc.caso_referencia IN (%s, '')
+                    ORDER BY
+                        CASE WHEN cc.caso_referencia = %s THEN 0 ELSE 1 END ASC,
+                        CASE cc.classificacao
+                            WHEN 'OURO' THEN 1
+                            WHEN 'PREMIUM' THEN 2
+                            WHEN 'OBSERVACAO' THEN 3
+                            ELSE 9
+                        END ASC,
+                        cc.atualizado_em DESC
+                    LIMIT 1;
+                """, (caso_limpo, caso_limpo))
+                row = cur.fetchone()
+        conn.close()
+        if not row:
+            return None
+        return {
+            "caso_referencia": row[0] or None,
+            "seed": int(row[1]),
+            "prompt_hash": row[2],
+            "resolution": row[3],
+            "classificacao": row[4],
+            "prompt_version": row[5] or PROMPT_VERSION_PADRAO,
+            "prompt_template": row[6]
+        }
+    except Exception as e:
+        print(f"Aviso ao consultar combinacao_catalogo para caso '{caso_limpo}': {e}")
+        return None
 
 def carregar_catalogo_seeds_db():
     """Le seeds ativas e bloqueadas do PostgreSQL com cache em memoria de 5 minutos."""
@@ -331,18 +466,60 @@ def sortear_seed_segura():
         if candidata not in bloqueadas:
             return candidata
 
-def obter_config_simulacao(selected_color, seed_override=None, prompt_ver_override=None, res_override=None):
+def obter_config_simulacao(selected_color, caso_referencia=None, seed_override=None, prompt_ver_override=None, prompt_hash_override=None, res_override=None):
     cor_norm = normalizar_cor_bl(selected_color)
-    versao_efetiva = normalizar_prompt_version(prompt_ver_override) if LAB_MODE else PROMPT_VERSION_PADRAO
+
+    tem_override_manual = any(
+        v is not None and str(v).strip() != ""
+        for v in (seed_override, prompt_ver_override, prompt_hash_override, res_override)
+    )
+
+    comb_recomendada = None
+    if not (LAB_MODE and tem_override_manual):
+        comb_recomendada = buscar_melhor_combinacao_caso(caso_referencia)
+
+    if comb_recomendada is not None:
+        p_hash = comb_recomendada["prompt_hash"]
+        prompt_cat = buscar_prompt_por_hash(p_hash)
+        if prompt_cat and prompt_cat.get("prompt_template"):
+            prompt_template = prompt_cat["prompt_template"]
+            versao_efetiva = prompt_cat["versao"]
+        elif comb_recomendada.get("prompt_template"):
+            prompt_template = comb_recomendada["prompt_template"]
+            versao_efetiva = comb_recomendada["prompt_version"]
+        else:
+            versao_efetiva = normalizar_prompt_version(comb_recomendada.get("prompt_version"))
+            prompt_template = obter_template_por_versao(versao_efetiva)
+
+        resolucao_efetiva = normalizar_resolucao(comb_recomendada.get("resolution"))
+        seed_usada = int(comb_recomendada["seed"])
+        origem_seed = f"COMBINACAO_{comb_recomendada['classificacao']}"
+        prompt_text = renderizar_prompt(prompt_template, cor_norm)
+        return cor_norm, prompt_text, prompt_template, p_hash, versao_efetiva, resolucao_efetiva, seed_usada, origem_seed
+
+    # Modo Laboratorio: aceita prompt_hash congelado ou prompt_version
+    if LAB_MODE and prompt_hash_override and str(prompt_hash_override).strip():
+        prompt_cat = buscar_prompt_por_hash(prompt_hash_override)
+        if prompt_cat and prompt_cat.get("prompt_template"):
+            p_hash = prompt_cat["hash"]
+            versao_efetiva = prompt_cat["versao"]
+            prompt_template = prompt_cat["prompt_template"]
+        else:
+            versao_efetiva = normalizar_prompt_version(prompt_ver_override)
+            prompt_template = obter_template_por_versao(versao_efetiva)
+            p_hash = calcular_prompt_hash_template(prompt_template)
+    else:
+        versao_efetiva = normalizar_prompt_version(prompt_ver_override) if LAB_MODE else PROMPT_VERSION_PADRAO
+        prompt_template = obter_template_por_versao(versao_efetiva)
+        p_hash = calcular_prompt_hash_template(prompt_template)
+
     resolucao_efetiva = normalizar_resolucao(res_override) if LAB_MODE else RESOLUCAO_PADRAO
+    prompt_text = renderizar_prompt(prompt_template, cor_norm)
 
-    prompt_text = montar_prompt_por_versao(cor_norm, versao_efetiva)
-    p_hash = calcular_prompt_hash(prompt_text)
-
-    if seed_override is not None and str(seed_override).strip() != "":
+    if LAB_MODE and seed_override is not None and str(seed_override).strip() != "":
         try:
             seed_usada = int(seed_override)
-            origem_seed = "LAB_OVERRIDE" if LAB_MODE else "OVERRIDE_APP"
+            origem_seed = "LAB_OVERRIDE"
         except (ValueError, TypeError):
             seed_usada = sortear_seed_segura()
             origem_seed = "POOL_PREMIUM_DB" if USAR_POOL_PREMIUM else "ALEATORIA_SEGURA"
@@ -356,7 +533,7 @@ def obter_config_simulacao(selected_color, seed_override=None, prompt_ver_overri
         seed_usada = sortear_seed_segura()
         origem_seed = "ALEATORIA_SEGURA"
 
-    return cor_norm, prompt_text, p_hash, versao_efetiva, resolucao_efetiva, seed_usada, origem_seed
+    return cor_norm, prompt_text, prompt_template, p_hash, versao_efetiva, resolucao_efetiva, seed_usada, origem_seed
 
 # Tabela oficial Mercado Pago (Taxa base vendedora: 4.98% | Acrescimos parcelado comprador 2x a 10x)
 TAXA_BASE_CARTAO = 0.0498
@@ -490,15 +667,129 @@ def init_db():
                 """)
 
                 cur.execute("""
+                    CREATE TABLE IF NOT EXISTS caso_catalogo (
+                        codigo VARCHAR(40) PRIMARY KEY,
+                        titulo VARCHAR(120) NOT NULL,
+                        categoria_clinica VARCHAR(50),
+                        observacao TEXT,
+                        ativo BOOLEAN DEFAULT TRUE,
+                        criado_em TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                    );
+                """)
+
+                for cod_c, tit_c, cat_c, obs_c in CASOS_INICIAIS:
+                    cur.execute("""
+                        INSERT INTO caso_catalogo (codigo, titulo, categoria_clinica, observacao, ativo)
+                        VALUES (%s, %s, %s, %s, TRUE)
+                        ON CONFLICT (codigo) DO NOTHING;
+                    """, (cod_c, tit_c, cat_c, obs_c))
+
+                cur.execute("""
+                    CREATE TABLE IF NOT EXISTS prompt_catalogo (
+                        id SERIAL PRIMARY KEY,
+                        hash VARCHAR(32) UNIQUE NOT NULL,
+                        versao VARCHAR(50),
+                        descricao TEXT,
+                        prompt_template TEXT,
+                        e_ouro BOOLEAN DEFAULT FALSE,
+                        ativo BOOLEAN DEFAULT TRUE,
+                        criado_em TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                    );
+                """)
+
+                cur.execute("ALTER TABLE prompt_catalogo ADD COLUMN IF NOT EXISTS prompt_template TEXT;")
+
+                prompts_seed = [
+                    (
+                        PROMPT_GOLD_HASH,
+                        PROMPT_VERSION_PADRAO,
+                        "Prompt Ouro #1 (fechamento de diastema e estabilidade v1.2)",
+                        PROMPT_TEMPLATE_V1_2_GOLD,
+                        True
+                    ),
+                    (
+                        calcular_prompt_hash_template(PROMPT_TEMPLATE_V1_1),
+                        "v1.1",
+                        "Prompt intermediario v1.1 (fechamento suave de diastemas)",
+                        PROMPT_TEMPLATE_V1_1,
+                        False
+                    ),
+                    (
+                        calcular_prompt_hash_template(PROMPT_TEMPLATE_V1_0),
+                        "v1.0",
+                        "Prompt curto v1.0 (preservacao facial direta)",
+                        PROMPT_TEMPLATE_V1_0,
+                        False
+                    ),
+                ]
+                for p_h, p_v, p_desc, p_tpl, p_ouro in prompts_seed:
+                    cur.execute("""
+                        INSERT INTO prompt_catalogo (hash, versao, descricao, prompt_template, e_ouro, ativo)
+                        VALUES (%s, %s, %s, %s, %s, TRUE)
+                        ON CONFLICT (hash) DO UPDATE SET
+                            versao = COALESCE(EXCLUDED.versao, prompt_catalogo.versao),
+                            prompt_template = COALESCE(prompt_catalogo.prompt_template, EXCLUDED.prompt_template),
+                            e_ouro = (prompt_catalogo.e_ouro OR EXCLUDED.e_ouro);
+                    """, (p_h, p_v, p_desc, p_tpl, p_ouro))
+
+                cur.execute("""
+                    CREATE TABLE IF NOT EXISTS combinacao_catalogo (
+                        id SERIAL PRIMARY KEY,
+                        caso_referencia VARCHAR(40) NOT NULL DEFAULT '',
+                        seed BIGINT NOT NULL,
+                        prompt_hash VARCHAR(32) NOT NULL,
+                        resolution VARCHAR(16) NOT NULL DEFAULT '4 MP',
+                        classificacao VARCHAR(20) NOT NULL DEFAULT 'OBSERVACAO',
+                        observacao TEXT,
+                        ativa BOOLEAN DEFAULT TRUE,
+                        atualizado_em TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                        UNIQUE (caso_referencia, seed, prompt_hash, resolution)
+                    );
+                """)
+
+                cur.execute("""
+                    CREATE TABLE IF NOT EXISTS combinacao_catalogo_historico (
+                        id SERIAL PRIMARY KEY,
+                        caso_referencia VARCHAR(40),
+                        seed BIGINT,
+                        prompt_hash VARCHAR(32),
+                        resolution VARCHAR(16),
+                        acao VARCHAR(30) NOT NULL,
+                        classificacao_nova VARCHAR(20) NOT NULL,
+                        ativa_nova BOOLEAN NOT NULL,
+                        origem VARCHAR(30) NOT NULL,
+                        motivo TEXT,
+                        criado_em TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                    );
+                """)
+
+                cur.execute("""
+                    CREATE INDEX IF NOT EXISTS idx_comb_cat_lookup
+                    ON combinacao_catalogo(caso_referencia, seed, prompt_hash, resolution);
+                """)
+                cur.execute("CREATE INDEX IF NOT EXISTS idx_comb_class ON combinacao_catalogo(classificacao);")
+                cur.execute("CREATE INDEX IF NOT EXISTS idx_comb_ativa ON combinacao_catalogo(ativa);")
+                cur.execute("CREATE INDEX IF NOT EXISTS idx_comb_hist_caso ON combinacao_catalogo_historico(caso_referencia, seed);")
+
+                for caso_c, seed_c, hash_c, res_c, class_c, obs_c, ativa_c in COMBINACOES_INICIAIS:
+                    cur.execute("""
+                        INSERT INTO combinacao_catalogo (caso_referencia, seed, prompt_hash, resolution, classificacao, observacao, ativa)
+                        VALUES (%s, %s, %s, %s, %s, %s, %s)
+                        ON CONFLICT (caso_referencia, seed, prompt_hash, resolution) DO NOTHING;
+                    """, (caso_c, seed_c, hash_c, res_c, class_c, obs_c, ativa_c))
+
+                cur.execute("""
                     CREATE TABLE IF NOT EXISTS simulacoes (
                         id SERIAL PRIMARY KEY,
                         email_dentista VARCHAR(100) NOT NULL,
+                        caso_referencia VARCHAR(40),
                         seed_usada BIGINT NOT NULL,
                         origem_seed VARCHAR(40) NOT NULL,
                         cor VARCHAR(10) NOT NULL,
                         prompt_version VARCHAR(50) NOT NULL,
                         prompt_hash VARCHAR(32),
-                        resolution VARCHAR(16) DEFAULT '2 MP',
+                        is_prompt_gold BOOLEAN DEFAULT FALSE,
+                        resolution VARCHAR(16) DEFAULT '4 MP',
                         prediction_id VARCHAR(100),
                         tempo_segundos NUMERIC(6, 2),
                         raw_w INTEGER,
@@ -512,8 +803,10 @@ def init_db():
                     );
                 """)
 
+                cur.execute("ALTER TABLE simulacoes ADD COLUMN IF NOT EXISTS caso_referencia VARCHAR(40);")
                 cur.execute("ALTER TABLE simulacoes ADD COLUMN IF NOT EXISTS prompt_hash VARCHAR(32);")
-                cur.execute("ALTER TABLE simulacoes ADD COLUMN IF NOT EXISTS resolution VARCHAR(16) DEFAULT '2 MP';")
+                cur.execute("ALTER TABLE simulacoes ADD COLUMN IF NOT EXISTS is_prompt_gold BOOLEAN DEFAULT FALSE;")
+                cur.execute("ALTER TABLE simulacoes ADD COLUMN IF NOT EXISTS resolution VARCHAR(16) DEFAULT '4 MP';")
                 cur.execute("ALTER TABLE simulacoes ADD COLUMN IF NOT EXISTS raw_w INTEGER;")
                 cur.execute("ALTER TABLE simulacoes ADD COLUMN IF NOT EXISTS raw_h INTEGER;")
                 cur.execute("ALTER TABLE simulacoes ADD COLUMN IF NOT EXISTS arquivo_kb NUMERIC(8, 1);")
@@ -522,9 +815,13 @@ def init_db():
                 cur.execute("ALTER TABLE simulacoes ADD COLUMN IF NOT EXISTS motivo_ruim VARCHAR(60);")
                 cur.execute("ALTER TABLE simulacoes ADD COLUMN IF NOT EXISTS classificada BOOLEAN DEFAULT FALSE;")
 
+                cur.execute("UPDATE simulacoes SET is_prompt_gold = (prompt_hash = %s) WHERE prompt_hash IS NOT NULL;", (PROMPT_GOLD_HASH,))
+
                 cur.execute("CREATE INDEX IF NOT EXISTS idx_sim_seed ON simulacoes(seed_usada);")
                 cur.execute("CREATE INDEX IF NOT EXISTS idx_sim_resultado ON simulacoes(resultado);")
                 cur.execute("CREATE INDEX IF NOT EXISTS idx_sim_matriz ON simulacoes(seed_usada, prompt_version, resolution);")
+                cur.execute("CREATE INDEX IF NOT EXISTS idx_prompt_hash ON simulacoes(prompt_hash);")
+                cur.execute("CREATE INDEX IF NOT EXISTS idx_sim_clinico ON simulacoes(caso_referencia, seed_usada, prompt_hash, resolution);")
 
                 cur.execute("""
                     CREATE TABLE IF NOT EXISTS seed_catalogo (
@@ -571,7 +868,7 @@ def init_db():
 
 init_db()
 
-print(f"Servidor iniciado com Flux 2 Pro ({RESOLUCAO_PADRAO} | {PROMPT_VERSION_PADRAO} | LAB_MODE={LAB_MODE}) + Mercado Pago")
+print(f"Servidor iniciado com Flux 2 Pro ({RESOLUCAO_PADRAO} | {PROMPT_VERSION_PADRAO} | gold_hash={PROMPT_GOLD_HASH} | LAB_MODE={LAB_MODE} | COBRAR={LAB_COBRAR_CREDITOS}) + Mercado Pago")
 
 def registrar_historico_seed(cur, seed_val, acao, classificacao_nova, ativa_nova, origem, motivo):
     cur.execute("""
@@ -724,6 +1021,445 @@ def calcular_score_ponderado(media, total_avaliadas):
     score = ((v * float(media)) + (m * MEDIA_PRIOR_BAYESIANA)) / (v + m)
     return round(score, 3)
 
+@app.route('/gerenciar-caso', methods=['POST'])
+@exigir_admin
+def gerenciar_caso():
+    """Cadastra ou atualiza um caso clinico padronizado no caso_catalogo."""
+    data = request.get_json(force=True, silent=True) or {}
+    codigo = normalizar_caso_referencia(data.get('codigo') or data.get('caso_referencia'))
+    titulo = str(data.get('titulo') or '').strip()[:120]
+    categoria = str(data.get('categoria_clinica') or '').strip().upper()[:50] or None
+    observacao = str(data.get('observacao') or '').strip()
+    ativo = bool(data.get('ativo', True))
+
+    if not codigo or not titulo:
+        return jsonify({"success": False, "error": "Informe codigo e titulo do caso clinico."}), 400
+
+    try:
+        conn = get_db_connection()
+        with conn:
+            with conn.cursor() as cur:
+                cur.execute("""
+                    INSERT INTO caso_catalogo (codigo, titulo, categoria_clinica, observacao, ativo)
+                    VALUES (%s, %s, %s, %s, %s)
+                    ON CONFLICT (codigo) DO UPDATE SET
+                        titulo = EXCLUDED.titulo,
+                        categoria_clinica = COALESCE(EXCLUDED.categoria_clinica, caso_catalogo.categoria_clinica),
+                        observacao = EXCLUDED.observacao,
+                        ativo = EXCLUDED.ativo;
+                """, (codigo, titulo, categoria, observacao, ativo))
+        conn.close()
+        registrar_auditoria_admin("GERENCIAR_CASO", codigo, int(ativo), f"{titulo} ({categoria or 'GERAL'})")
+        return jsonify({
+            "success": True,
+            "codigo": codigo,
+            "titulo": titulo,
+            "categoria_clinica": categoria,
+            "ativo": ativo
+        }), 200
+    except Exception as e:
+        return jsonify({"success": False, "error": str(e)}), 500
+
+@app.route('/casos-catalogo', methods=['GET'])
+@exigir_admin
+def casos_catalogo():
+    """Lista casos clinicos padronizados."""
+    try:
+        conn = get_db_connection()
+        with conn:
+            with conn.cursor() as cur:
+                cur.execute("""
+                    SELECT codigo, titulo, categoria_clinica, observacao, ativo, criado_em
+                    FROM caso_catalogo
+                    ORDER BY codigo ASC;
+                """)
+                rows = cur.fetchall()
+        conn.close()
+        itens = [
+            {
+                "codigo": r[0],
+                "titulo": r[1],
+                "categoria_clinica": r[2],
+                "observacao": r[3],
+                "ativo": bool(r[4]),
+                "criado_em": r[5].isoformat() if r[5] else None
+            }
+            for r in rows
+        ]
+        return jsonify({"success": True, "total": len(itens), "casos": itens}), 200
+    except Exception as e:
+        return jsonify({"success": False, "error": str(e)}), 500
+
+@app.route('/gerenciar-combinacao', methods=['POST'])
+@exigir_admin
+def gerenciar_combinacao():
+    """Registra ou atualiza uma combinacao (caso_referencia + seed + prompt_hash + resolution) com historico."""
+    data = request.get_json(force=True, silent=True) or {}
+    caso_ref = normalizar_caso_referencia(data.get('caso_referencia') or data.get('caso_clinico'))
+    p_hash = str(data.get('prompt_hash') or '').strip()
+    res_norm = normalizar_resolucao(data.get('resolution'))
+    classificacao = str(data.get('classificacao') or 'OURO').strip().upper()
+    observacao = str(data.get('observacao') or '').strip()
+    ativa = bool(data.get('ativa', classificacao != 'BLOQUEADA'))
+    acao_hist = "BLOQUEADA" if not ativa or classificacao == "BLOQUEADA" else f"CLASSIFICADA_{classificacao}"
+
+    try:
+        seed_val = int(data.get('seed'))
+    except (ValueError, TypeError):
+        return jsonify({"success": False, "error": "Seed invalida."}), 400
+
+    if not p_hash:
+        return jsonify({"success": False, "error": "prompt_hash e obrigatorio."}), 400
+
+    try:
+        conn = get_db_connection()
+        with conn:
+            with conn.cursor() as cur:
+                cur.execute("""
+                    INSERT INTO combinacao_catalogo (
+                        caso_referencia, seed, prompt_hash, resolution,
+                        classificacao, observacao, ativa, atualizado_em
+                    )
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, CURRENT_TIMESTAMP)
+                    ON CONFLICT (caso_referencia, seed, prompt_hash, resolution) DO UPDATE SET
+                        classificacao = EXCLUDED.classificacao,
+                        observacao = EXCLUDED.observacao,
+                        ativa = EXCLUDED.ativa,
+                        atualizado_em = CURRENT_TIMESTAMP;
+                """, (caso_ref, seed_val, p_hash, res_norm, classificacao, observacao, ativa))
+
+                registrar_historico_combinacao(
+                    cur, caso_ref, seed_val, p_hash, res_norm,
+                    acao_hist, classificacao, ativa,
+                    "MANUAL_API", observacao or f"Atualizado via /gerenciar-combinacao para {classificacao}"
+                )
+        conn.close()
+        registrar_auditoria_admin(
+            "GERENCIAR_COMBINACAO",
+            f"{caso_ref or 'GERAL'}:{seed_val}:{p_hash}:{res_norm}",
+            int(ativa),
+            f"{classificacao}: {observacao}"
+        )
+        return jsonify({
+            "success": True,
+            "caso_referencia": caso_ref or None,
+            "seed": seed_val,
+            "prompt_hash": p_hash,
+            "resolution": res_norm,
+            "classificacao": classificacao,
+            "ativa": ativa
+        }), 200
+    except Exception as e:
+        return jsonify({"success": False, "error": str(e)}), 500
+
+@app.route('/auto-promover-combinacoes', methods=['POST'])
+@exigir_admin
+def auto_promover_combinacoes():
+    """Promove para PREMIUM ou bloqueia combinacoes (caso + seed + prompt_hash + resolution) automaticamente."""
+    data = request.get_json(force=True, silent=True) or {}
+    min_aval_promocao = int(data.get('min_avaliacoes_promocao', MIN_AVALIACOES_AUTO_PROMOCAO))
+    min_aval_bloqueio = int(data.get('min_avaliacoes_bloqueio', MIN_AVALIACOES_DECISAO))
+
+    promovidas = []
+    bloqueadas = []
+
+    try:
+        conn = get_db_connection()
+        with conn:
+            with conn.cursor() as cur:
+                cur.execute("""
+                    SELECT
+                        COALESCE(s.caso_referencia, '') AS caso_ref,
+                        s.seed_usada,
+                        COALESCE(s.prompt_hash, '') AS p_hash,
+                        COALESCE(s.resolution, '4 MP') AS res_norm,
+                        COUNT(*) FILTER (WHERE s.classificada = TRUE) AS total_avaliadas,
+                        ROUND(AVG(s.nota_qualidade)::numeric, 2) AS media_nota,
+                        COUNT(*) FILTER (WHERE s.resultado = 'RUIM') AS qtd_ruim,
+                        cc.classificacao AS status_catalogo
+                    FROM simulacoes s
+                    LEFT JOIN combinacao_catalogo cc
+                           ON COALESCE(cc.caso_referencia, '') = COALESCE(s.caso_referencia, '')
+                          AND cc.seed = s.seed_usada
+                          AND COALESCE(cc.prompt_hash, '') = COALESCE(s.prompt_hash, '')
+                          AND COALESCE(cc.resolution, '4 MP') = COALESCE(s.resolution, '4 MP')
+                    WHERE s.prompt_hash IS NOT NULL AND s.prompt_hash <> ''
+                    GROUP BY
+                        COALESCE(s.caso_referencia, ''),
+                        s.seed_usada,
+                        COALESCE(s.prompt_hash, ''),
+                        COALESCE(s.resolution, '4 MP'),
+                        cc.classificacao;
+                """)
+                rows = cur.fetchall()
+
+                for r in rows:
+                    caso_ref = normalizar_caso_referencia(r[0])
+                    seed_num = int(r[1])
+                    p_hash = r[2]
+                    res_norm = r[3]
+                    total_aval = int(r[4])
+                    media = float(r[5]) if r[5] is not None else None
+                    qtd_ruim = int(r[6])
+                    status_cat = r[7] or "NAO_CATALOGADA"
+
+                    if media is None or status_cat == "OURO":
+                        continue
+
+                    if total_aval >= min_aval_promocao and media >= 4.5 and qtd_ruim == 0 and status_cat != "PREMIUM":
+                        obs = f"Auto-promovida: media {media:.2f} em {total_aval} avaliacoes (0 ruins)"
+                        cur.execute("""
+                            INSERT INTO combinacao_catalogo (
+                                caso_referencia, seed, prompt_hash, resolution,
+                                classificacao, observacao, ativa, atualizado_em
+                            )
+                            VALUES (%s, %s, %s, %s, 'PREMIUM', %s, TRUE, CURRENT_TIMESTAMP)
+                            ON CONFLICT (caso_referencia, seed, prompt_hash, resolution) DO UPDATE SET
+                                classificacao = 'PREMIUM',
+                                observacao = EXCLUDED.observacao,
+                                ativa = TRUE,
+                                atualizado_em = CURRENT_TIMESTAMP;
+                        """, (caso_ref, seed_num, p_hash, res_norm, obs))
+
+                        registrar_historico_combinacao(
+                            cur, caso_ref, seed_num, p_hash, res_norm,
+                            "PROMOVIDA_AUTO", "PREMIUM", True,
+                            "AUTO_PROMOVER", obs
+                        )
+                        promovidas.append({
+                            "caso_referencia": caso_ref or None,
+                            "seed": seed_num,
+                            "prompt_hash": p_hash,
+                            "resolution": res_norm,
+                            "media": media,
+                            "avaliadas": total_aval
+                        })
+
+                    elif (
+                        (total_aval >= min_aval_bloqueio and (media < 3.0 or qtd_ruim >= 2))
+                        or (qtd_ruim >= 2 and media <= 1.5)
+                    ) and status_cat != "BLOQUEADA":
+                        obs = f"Auto-bloqueada: media {media:.2f} em {total_aval} avaliacoes ({qtd_ruim} ruins)"
+                        cur.execute("""
+                            INSERT INTO combinacao_catalogo (
+                                caso_referencia, seed, prompt_hash, resolution,
+                                classificacao, observacao, ativa, atualizado_em
+                            )
+                            VALUES (%s, %s, %s, %s, 'BLOQUEADA', %s, FALSE, CURRENT_TIMESTAMP)
+                            ON CONFLICT (caso_referencia, seed, prompt_hash, resolution) DO UPDATE SET
+                                classificacao = 'BLOQUEADA',
+                                observacao = EXCLUDED.observacao,
+                                ativa = FALSE,
+                                atualizado_em = CURRENT_TIMESTAMP;
+                        """, (caso_ref, seed_num, p_hash, res_norm, obs))
+
+                        registrar_historico_combinacao(
+                            cur, caso_ref, seed_num, p_hash, res_norm,
+                            "BLOQUEADA_AUTO", "BLOQUEADA", False,
+                            "AUTO_PROMOVER", obs
+                        )
+                        bloqueadas.append({
+                            "caso_referencia": caso_ref or None,
+                            "seed": seed_num,
+                            "prompt_hash": p_hash,
+                            "resolution": res_norm,
+                            "media": media,
+                            "avaliadas": total_aval,
+                            "ruins": qtd_ruim
+                        })
+        conn.close()
+
+        if promovidas or bloqueadas:
+            registrar_auditoria_admin(
+                "AUTO_PROMOVER_COMBINACOES",
+                None,
+                len(promovidas) + len(bloqueadas),
+                f"promovidas={len(promovidas)}, bloqueadas={len(bloqueadas)}"
+            )
+
+        return jsonify({
+            "success": True,
+            "promovidas": promovidas,
+            "bloqueadas": bloqueadas
+        }), 200
+    except Exception as e:
+        return jsonify({"success": False, "error": str(e)}), 500
+
+@app.route('/combinacoes-catalogo', methods=['GET'])
+@exigir_admin
+def combinacoes_catalogo():
+    """Lista combinacoes catalogadas (OURO, PREMIUM, OBSERVACAO, BLOQUEADA)."""
+    caso_filtro = normalizar_caso_referencia(request.args.get("caso_referencia", ""))
+    classif_filtro = str(request.args.get("classificacao", "")).strip().upper()
+    try:
+        conn = get_db_connection()
+        with conn:
+            with conn.cursor() as cur:
+                query = """
+                    SELECT
+                        cc.id,
+                        cc.caso_referencia,
+                        cc.seed,
+                        cc.prompt_hash,
+                        pc.versao AS prompt_versao_label,
+                        pc.descricao AS prompt_descricao,
+                        (pc.prompt_template IS NOT NULL) AS prompt_congelado,
+                        cc.resolution,
+                        cc.classificacao,
+                        cc.observacao,
+                        cc.ativa,
+                        cc.atualizado_em
+                    FROM combinacao_catalogo cc
+                    LEFT JOIN prompt_catalogo pc ON pc.hash = cc.prompt_hash
+                    WHERE 1=1
+                """
+                params = []
+                if caso_filtro:
+                    query += " AND cc.caso_referencia = %s "
+                    params.append(caso_filtro)
+                if classif_filtro:
+                    query += " AND cc.classificacao = %s "
+                    params.append(classif_filtro)
+
+                query += " ORDER BY cc.atualizado_em DESC, cc.id DESC;"
+                cur.execute(query, params)
+                rows = cur.fetchall()
+        conn.close()
+
+        itens = [
+            {
+                "id": int(r[0]),
+                "caso_referencia": r[1] or None,
+                "seed": int(r[2]),
+                "prompt_hash": r[3],
+                "prompt_versao_label": r[4],
+                "prompt_descricao": r[5],
+                "prompt_congelado": bool(r[6]),
+                "resolution": r[7],
+                "classificacao": r[8],
+                "observacao": r[9],
+                "ativa": bool(r[10]),
+                "atualizado_em": r[11].isoformat() if r[11] else None
+            }
+            for r in rows
+        ]
+
+        return jsonify({
+            "success": True,
+            "total": len(itens),
+            "combinacoes": itens
+        }), 200
+    except Exception as e:
+        return jsonify({"success": False, "error": str(e)}), 500
+
+@app.route('/ranking-combinacoes', methods=['GET'])
+@exigir_admin
+def ranking_combinacoes():
+    """Retorna ranking por identidade da combinacao (caso_referencia + seed_usada + prompt_hash + resolution)."""
+    caso_filtro = normalizar_caso_referencia(request.args.get("caso_referencia", ""))
+    try:
+        conn = get_db_connection()
+        with conn:
+            with conn.cursor() as cur:
+                query = """
+                    SELECT
+                        s.caso_referencia,
+                        s.seed_usada,
+                        s.prompt_hash,
+                        BOOL_OR(s.is_prompt_gold OR (s.prompt_hash = %s)) AS is_prompt_gold,
+                        s.resolution,
+                        MAX(pc.versao) AS prompt_versao_label,
+                        MAX(pc.descricao) AS prompt_descricao,
+                        MAX(cc.classificacao) AS classificacao_catalogo,
+                        BOOL_OR(cc.ativa) AS ativa_catalogo,
+                        COUNT(*) AS total_simulacoes,
+                        COUNT(*) FILTER (WHERE s.classificada = TRUE) AS total_avaliadas,
+                        ROUND(AVG(s.nota_qualidade)::numeric, 2) AS media_nota,
+                        COUNT(*) FILTER (WHERE s.resultado = 'EXCELENTE') AS qtd_excelente,
+                        COUNT(*) FILTER (WHERE s.resultado = 'RUIM') AS qtd_ruim,
+                        ROUND(AVG(s.tempo_segundos)::numeric, 2) AS tempo_medio_segundos,
+                        (
+                            SELECT m.motivo_ruim
+                            FROM simulacoes m
+                            WHERE COALESCE(m.caso_referencia, '') = COALESCE(s.caso_referencia, '')
+                              AND m.seed_usada = s.seed_usada
+                              AND COALESCE(m.prompt_hash, '') = COALESCE(s.prompt_hash, '')
+                              AND COALESCE(m.resolution, '') = COALESCE(s.resolution, '')
+                              AND m.motivo_ruim IS NOT NULL
+                              AND m.motivo_ruim <> ''
+                            GROUP BY m.motivo_ruim
+                            ORDER BY COUNT(*) DESC
+                            LIMIT 1
+                        ) AS principal_motivo_ruim
+                    FROM simulacoes s
+                    LEFT JOIN prompt_catalogo pc ON pc.hash = s.prompt_hash
+                    LEFT JOIN combinacao_catalogo cc
+                           ON COALESCE(cc.caso_referencia, '') = COALESCE(s.caso_referencia, '')
+                          AND cc.seed = s.seed_usada
+                          AND COALESCE(cc.prompt_hash, '') = COALESCE(s.prompt_hash, '')
+                          AND COALESCE(cc.resolution, '') = COALESCE(s.resolution, '')
+                """
+                params = [PROMPT_GOLD_HASH]
+                if caso_filtro:
+                    query += " WHERE s.caso_referencia = %s "
+                    params.append(caso_filtro)
+
+                query += """
+                    GROUP BY
+                        s.caso_referencia,
+                        s.seed_usada,
+                        s.prompt_hash,
+                        s.resolution;
+                """
+                cur.execute(query, params)
+                rows = cur.fetchall()
+        conn.close()
+
+        combinacoes = []
+        for r in rows:
+            total_sim = int(r[9])
+            total_aval = int(r[10])
+            media = float(r[11]) if r[11] is not None else None
+            score_pond = calcular_score_ponderado(media, total_aval)
+            combinacoes.append({
+                "caso_referencia": r[0],
+                "seed": int(r[1]),
+                "prompt_hash": r[2],
+                "is_prompt_gold": bool(r[3]),
+                "resolution": r[4],
+                "prompt_versao_label": r[5],
+                "prompt_descricao": r[6],
+                "classificacao_catalogo": r[7] or "NAO_CATALOGADA",
+                "ativa_catalogo": r[8],
+                "simulacoes": total_sim,
+                "avaliadas": total_aval,
+                "confianca": calcular_confianca_amostra(total_aval),
+                "media": media,
+                "score_ponderado": score_pond,
+                "excelentes": int(r[12]),
+                "ruins": int(r[13]),
+                "tempo_medio_segundos": float(r[14]) if r[14] is not None else None,
+                "principal_motivo_ruim": r[15]
+            })
+
+        combinacoes.sort(
+            key=lambda x: (
+                x["score_ponderado"] is not None,
+                x["score_ponderado"] if x["score_ponderado"] is not None else -1.0,
+                x["avaliadas"],
+                x["simulacoes"]
+            ),
+            reverse=True
+        )
+
+        return jsonify({
+            "success": True,
+            "total": len(combinacoes),
+            "combinacoes": combinacoes
+        }), 200
+    except Exception as e:
+        return jsonify({"success": False, "error": str(e)}), 500
+
 @app.route('/lab-matriz', methods=['GET'])
 @exigir_admin
 def lab_matriz():
@@ -735,10 +1471,12 @@ def lab_matriz():
                 cur.execute("""
                     SELECT
                         id,
+                        caso_referencia,
                         seed_usada,
                         origem_seed,
                         prompt_version,
                         prompt_hash,
+                        is_prompt_gold,
                         resolution,
                         cor,
                         tempo_segundos,
@@ -756,17 +1494,19 @@ def lab_matriz():
         itens = [
             {
                 "simulacao_id": int(r[0]),
-                "seed": int(r[1]),
-                "origem_seed": r[2],
-                "prompt_version": r[3],
-                "prompt_hash": r[4],
-                "resolution": r[5],
-                "cor": r[6],
-                "tempo_segundos": float(r[7]) if r[7] is not None else None,
-                "nota_qualidade": r[8],
-                "resultado": r[9],
-                "motivo_ruim": r[10],
-                "criado_em": r[11].isoformat() if r[11] else None
+                "caso_referencia": r[1],
+                "seed": int(r[2]),
+                "origem_seed": r[3],
+                "prompt_version": r[4],
+                "prompt_hash": r[5],
+                "is_prompt_gold": bool(r[6]) if r[6] is not None else (r[5] == PROMPT_GOLD_HASH),
+                "resolution": r[7],
+                "cor": r[8],
+                "tempo_segundos": float(r[9]) if r[9] is not None else None,
+                "nota_qualidade": r[10],
+                "resultado": r[11],
+                "motivo_ruim": r[12],
+                "criado_em": r[13].isoformat() if r[13] else None
             }
             for r in rows
         ]
@@ -775,6 +1515,7 @@ def lab_matriz():
             "success": True,
             "lab_mode": LAB_MODE,
             "lab_cobra_creditos": LAB_COBRAR_CREDITOS,
+            "prompt_gold_hash": PROMPT_GOLD_HASH,
             "total": len(itens),
             "execucoes": itens
         }), 200
@@ -1073,7 +1814,7 @@ def auto_promover_seeds():
 @app.route('/dashboard-curadoria', methods=['GET'])
 @exigir_admin
 def dashboard_curadoria():
-    """Painel executivo consolidado do catalogo de seeds, qualidade, latencia e motivos de falha."""
+    """Painel executivo consolidado do catalogo de seeds, combinacoes, qualidade, latencia e motivos de falha."""
     try:
         conn = get_db_connection()
         with conn:
@@ -1088,6 +1829,16 @@ def dashboard_curadoria():
                     FROM seed_catalogo;
                 """)
                 cat_row = cur.fetchone()
+
+                cur.execute("""
+                    SELECT
+                        COUNT(*) AS total_comb,
+                        COUNT(*) FILTER (WHERE classificacao = 'OURO') AS comb_ouro,
+                        COUNT(*) FILTER (WHERE classificacao = 'PREMIUM') AS comb_premium,
+                        COUNT(*) FILTER (WHERE classificacao = 'BLOQUEADA' OR ativa = FALSE) AS comb_bloqueadas
+                    FROM combinacao_catalogo;
+                """)
+                comb_row = cur.fetchone()
 
                 cur.execute("""
                     SELECT
@@ -1142,6 +1893,14 @@ def dashboard_curadoria():
                 hist_rows = cur.fetchall()
 
                 cur.execute("""
+                    SELECT caso_referencia, seed, prompt_hash, resolution, acao, classificacao_nova, origem, motivo, criado_em
+                    FROM combinacao_catalogo_historico
+                    ORDER BY criado_em DESC
+                    LIMIT 10;
+                """)
+                comb_hist_rows = cur.fetchall()
+
+                cur.execute("""
                     SELECT acao, alvo_usuario, valor, detalhes, ip, criado_em
                     FROM auditoria_admin
                     ORDER BY criado_em DESC
@@ -1154,7 +1913,9 @@ def dashboard_curadoria():
             "success": True,
             "modo_producao_ativo": USAR_POOL_PREMIUM,
             "lab_mode": LAB_MODE,
+            "lab_cobra_creditos": LAB_COBRAR_CREDITOS,
             "prompt_version": PROMPT_VERSION_PADRAO,
+            "prompt_gold_hash": PROMPT_GOLD_HASH,
             "resolution": RESOLUCAO_PADRAO,
             "admin_protegido": bool(ADMIN_API_KEY),
             "seeds_catalogadas": int(cat_row[0] or 0),
@@ -1162,6 +1923,10 @@ def dashboard_curadoria():
             "premium": int(cat_row[2] or 0),
             "observacao": int(cat_row[3] or 0),
             "bloqueadas": int(cat_row[4] or 0),
+            "combinacoes_catalogadas": int(comb_row[0] or 0),
+            "combinacoes_ouro": int(comb_row[1] or 0),
+            "combinacoes_premium": int(comb_row[2] or 0),
+            "combinacoes_bloqueadas": int(comb_row[3] or 0),
             "total_simulacoes": int(sim_row[0] or 0),
             "total_avaliadas": int(sim_row[1] or 0),
             "media_global": float(sim_row[2]) if sim_row[2] is not None else None,
@@ -1199,6 +1964,20 @@ def dashboard_curadoria():
                     "data": r[5].isoformat() if r[5] else None
                 }
                 for r in hist_rows
+            ],
+            "ultimas_alteracoes_combinacoes": [
+                {
+                    "caso_referencia": r[0] or None,
+                    "seed": int(r[1]),
+                    "prompt_hash": r[2],
+                    "resolution": r[3],
+                    "acao": r[4],
+                    "classificacao": r[5],
+                    "origem": r[6],
+                    "motivo": r[7],
+                    "data": r[8].isoformat() if r[8] else None
+                }
+                for r in comb_hist_rows
             ],
             "ultimas_acoes_admin": [
                 {
@@ -1953,8 +2732,10 @@ def process_smile():
     data = request.get_json(force=True, silent=True) or {}
     api_key = data.get('api_key', '').strip().lower()
     device_id = data.get('device_id', '').strip()
+    caso_referencia = normalizar_caso_referencia(data.get('caso_referencia') or data.get('caso_clinico') or data.get('foto_id')) or None
     seed_override = data.get('seed')
     prompt_ver_override = data.get('prompt_version')
+    prompt_hash_override = data.get('prompt_hash')
     res_override = data.get('resolution')
 
     if not api_key:
@@ -2028,20 +2809,30 @@ def process_smile():
         (
             cor_norm,
             prompt_text,
+            prompt_template,
             p_hash,
             versao_efetiva,
             resolucao_efetiva,
             seed_usada,
             origem_seed
-        ) = obter_config_simulacao(raw_color, seed_override, prompt_ver_override, res_override)
+        ) = obter_config_simulacao(
+            raw_color,
+            caso_referencia,
+            seed_override,
+            prompt_ver_override,
+            prompt_hash_override,
+            res_override
+        )
 
         ref_info = ESCALA_BL_REFERENCIA.get(cor_norm, ESCALA_BL_REFERENCIA['bl2'])
+        is_gold = (p_hash == PROMPT_GOLD_HASH)
+        gold_tag = "GOLD" if is_gold else "VAR"
 
         print("=" * 64)
-        print(f"[ENTRADA RECEBIDA] Usuario: {api_key} | Device: {device_id or 'N/A'} | Cor: {cor_norm.upper()} (raw={raw_color}) | Ref: {ref_info['tons']}")
+        print(f"[ENTRADA RECEBIDA] Usuario: {api_key} | Caso: {caso_referencia or 'N/A'} | Device: {device_id or 'N/A'} | Cor: {cor_norm.upper()} (raw={raw_color}) | Ref: {ref_info['tons']}")
         print(f"[DIMENSOES RAW] {raw_w}x{raw_h} ({raw_mp:.2f} MP) | Peso: {arquivo_kb} KB")
         print(f"[DIMENSOES PROC] {proc_w}x{proc_h} ({proc_mp:.2f} MP) | Proporcao preservada")
-        print(f"[PROMPT HASH] {p_hash} | Versao: {versao_efetiva} | Res: {resolucao_efetiva} | Seed: {seed_usada} ({origem_seed}) | LAB={LAB_MODE}")
+        print(f"[PROMPT HASH] {p_hash} [{gold_tag}] | Versao: {versao_efetiva} | Res: {resolucao_efetiva} | Seed: {seed_usada} ({origem_seed}) | LAB={LAB_MODE}")
         print(f"[PROMPT TEXTO] Chars: {len(prompt_text)}\n{prompt_text}")
         print("=" * 64)
 
@@ -2169,25 +2960,27 @@ def process_smile():
                 else:
                     novo_saldo = creditos_atuais
 
+                registrar_prompt_catalogo(cur, p_hash, versao_efetiva, prompt_template)
+
                 cur.execute("""
                     INSERT INTO simulacoes (
-                        email_dentista, seed_usada, origem_seed, cor, prompt_version,
-                        prompt_hash, resolution, prediction_id, tempo_segundos,
-                        raw_w, raw_h, arquivo_kb
+                        email_dentista, caso_referencia, seed_usada, origem_seed, cor,
+                        prompt_version, prompt_hash, is_prompt_gold, resolution,
+                        prediction_id, tempo_segundos, raw_w, raw_h, arquivo_kb
                     )
-                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                     RETURNING id;
                 """, (
-                    api_key, seed_usada, origem_seed, cor_norm, versao_efetiva,
-                    p_hash, resolucao_efetiva, pred_id, round(total_elapsed, 2),
-                    raw_w, raw_h, arquivo_kb
+                    api_key, caso_referencia, seed_usada, origem_seed, cor_norm,
+                    versao_efetiva, p_hash, is_gold, resolucao_efetiva,
+                    pred_id, round(total_elapsed, 2), raw_w, raw_h, arquivo_kb
                 ))
                 simulacao_id = cur.fetchone()[0]
 
         conn.close()
 
         print("=" * 64)
-        print(f"[RESUMO SIMULACAO #{simulacao_id}] Cor: {cor_norm.upper()} | Seed: {seed_usada} ({origem_seed}) | Prompt: {versao_efetiva} (#{p_hash}) | Res: {resolucao_efetiva} | Pred: {pred_id} | Raw: {raw_w}x{raw_h} ({arquivo_kb}KB) -> Saida: {out_w}x{out_h} ({out_mp:.2f}MP) | Creditos restantes: {novo_saldo}")
+        print(f"[RESUMO SIMULACAO #{simulacao_id}] Caso: {caso_referencia or 'N/A'} | Cor: {cor_norm.upper()} | Seed: {seed_usada} ({origem_seed}) | Prompt: {versao_efetiva} (#{p_hash}/{gold_tag}) | Res: {resolucao_efetiva} | Pred: {pred_id} | Raw: {raw_w}x{raw_h} ({arquivo_kb}KB) -> Saida: {out_w}x{out_h} ({out_mp:.2f}MP) | Creditos restantes: {novo_saldo}")
         print("=" * 64)
 
         return jsonify({
@@ -2197,8 +2990,10 @@ def process_smile():
             "creditos_restantes": novo_saldo,
             "seed_usada": seed_usada,
             "simulacao_id": simulacao_id,
+            "caso_referencia": caso_referencia,
             "prompt_version": versao_efetiva,
             "prompt_hash": p_hash,
+            "is_prompt_gold": is_gold,
             "resolution": resolucao_efetiva
         }), 200
 
