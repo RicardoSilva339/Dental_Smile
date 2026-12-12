@@ -27,7 +27,7 @@ app = Flask(__name__)
 #    - Mude USAR_POOL_PREMIUM = True (o app passara a ler direto da tabela
 #      'seed_catalogo' no PostgreSQL com cache em memoria de 5 minutos)
 # ==============================================================================
-PROMPT_VERSION = "v1.1-calibracao-bl2-bl4"
+PROMPT_VERSION = "v1.1-calibracao-bl2-bl4-4mp"
 SEED_GOLD = 561870
 
 USAR_POOL_PREMIUM = False
@@ -220,7 +220,7 @@ def normalizar_cor_bl(raw_color):
     return 'bl2'
 
 # ==============================================================================
-# PROMPT CURTO CIRURGICO (v1.1-calibracao-bl2-bl4)
+# PROMPT CURTO CIRURGICO (v1.1-calibracao-bl2-bl4-4mp)
 # ==============================================================================
 DESCRICAO_COR_CURTA = {
     'bl1': "BL1 ultra bright white porcelain veneers.",
@@ -518,7 +518,7 @@ def init_db():
 
 init_db()
 
-print(f"Servidor iniciado com Flux 2 Pro (2 MP | {PROMPT_VERSION} | Transacoes + Replay Guard + Auditoria Admin) + Mercado Pago")
+print(f"Servidor iniciado com Flux 2 Pro (4 MP | {PROMPT_VERSION} | Transacoes + Replay Guard + Auditoria Admin) + Mercado Pago")
 
 def registrar_historico_seed(cur, seed_val, acao, classificacao_nova, ativa_nova, origem, motivo):
     cur.execute("""
@@ -1902,7 +1902,7 @@ def process_smile():
         raw_mp = calcular_mp(raw_w, raw_h)
 
         rgb_image = orig_image.convert("RGB")
-        max_lado = 2048
+        max_lado = 2500
         if max(rgb_image.size) > max_lado:
             rgb_image.thumbnail((max_lado, max_lado), Image.Resampling.LANCZOS)
 
@@ -1916,7 +1916,7 @@ def process_smile():
         print(f"[ENTRADA RECEBIDA] Usuario: {api_key} | Device: {device_id or 'N/A'} | Cor: {cor_norm.upper()} (raw={raw_color}) | Ref: {ref_info['tons']}")
         print(f"[DIMENSOES RAW] {raw_w}x{raw_h} ({raw_mp:.2f} MP) | Peso: {arquivo_kb} KB")
         print(f"[DIMENSOES PROC] {proc_w}x{proc_h} ({proc_mp:.2f} MP) | Proporcao preservada")
-        print(f"[{PROMPT_VERSION} | 2MP] Seed: {seed_usada} ({origem_seed}) | Chars: {len(prompt_text)}\n{prompt_text}")
+        print(f"[{PROMPT_VERSION} | 4MP] Seed: {seed_usada} ({origem_seed}) | Chars: {len(prompt_text)}\n{prompt_text}")
         print("=" * 64)
 
         buf_rep = io.BytesIO()
@@ -1946,14 +1946,14 @@ def process_smile():
         input_image_url = file_data.get("urls", {}).get("get") or file_data.get("url")
 
         t_ia = time.time()
-        print(f"[REPLICATE IA] Disparando black-forest-labs/flux-2-pro | aspect_ratio=match_input_image | resolution=2 MP | output_format=png | seed={seed_usada} ({origem_seed})...")
+        print(f"[REPLICATE IA] Disparando black-forest-labs/flux-2-pro | aspect_ratio=match_input_image | resolution=4 MP | output_format=png | seed={seed_usada} ({origem_seed})...")
 
         payload = {
             "input": {
                 "prompt": prompt_text,
                 "input_images": [input_image_url],
                 "aspect_ratio": "match_input_image",
-                "resolution": "2 MP",
+                "resolution": "4 MP",
                 "seed": seed_usada,
                 "output_format": "png",
                 "safety_tolerance": 2
