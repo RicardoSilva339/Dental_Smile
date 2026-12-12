@@ -31,7 +31,7 @@ PROMPT_VERSION = "v1.1-calibracao-bl2-bl4-4mp"
 SEED_GOLD = 561870
 
 USAR_POOL_PREMIUM = False
-SEED_FIXA_TESTE = None
+SEED_FIXA_TESTE = SEED_GOLD
 
 # Parametros estatisticos de curadoria
 MIN_AVALIACOES_DECISAO = 5
@@ -45,6 +45,7 @@ SEEDS_PREMIUM_INICIAIS = [
 ]
 
 SEEDS_BLOQUEADAS_INICIAIS = [
+    (196772, "BLOQUEADA", "Simulacao #3 (DS-101, 4MP): nao fechou diastema central"),
     (222222, "BLOQUEADA", "Gerou barba fantasma e alteracoes faciais"),
     (333333, "BLOQUEADA", "Resultados clinicos inconsistentes"),
 ]
