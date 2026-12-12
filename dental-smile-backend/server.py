@@ -2,6 +2,7 @@ import os
 import io
 import random
 import base64
+import hashlib
 import time
 import psycopg2
 import traceback
@@ -16,22 +17,18 @@ from PIL import Image, ImageOps
 app = Flask(__name__)
 
 # ==============================================================================
-# BANCO DE CURADORIA E AUDITORIA DE SEEDS (DENTAL SMILE)
-# ------------------------------------------------------------------------------
-# 1. MODO GARIMPO (atual):
-#    - USAR_POOL_PREMIUM = False
-#    - SEED_FIXA_TESTE = None  -> sorteia uma seed nova a cada simulacao
-#    (Se quiser retestar uma seed especifica, coloque ex: SEED_FIXA_TESTE = SEED_GOLD)
-#
-# 2. MODO PRODUCAO (quando juntar 15 a 20 seeds excelentes no catalogo):
-#    - Mude USAR_POOL_PREMIUM = True (o app passara a ler direto da tabela
-#      'seed_catalogo' no PostgreSQL com cache em memoria de 5 minutos)
+# BANCO DE CURADORIA, AUDITORIA DE SEEDS E MODO LABORATÓRIO (DENTAL SMILE)
 # ==============================================================================
-PROMPT_VERSION = "v1.1-calibracao-bl2-bl4-4mp"
+PROMPT_VERSION_PADRAO = "v1.2-calibracao-bl2-bl4-4mp-diastema"
+RESOLUCAO_PADRAO = "4 MP"
 SEED_GOLD = 561870
 
 USAR_POOL_PREMIUM = False
 SEED_FIXA_TESTE = SEED_GOLD
+
+# Modo Laboratório: permite variar seed, prompt_version e resolution em testes controlados
+LAB_MODE = True
+LAB_COBRAR_CREDITOS = False
 
 # Parametros estatisticos de curadoria
 MIN_AVALIACOES_DECISAO = 5
@@ -220,8 +217,24 @@ def normalizar_cor_bl(raw_color):
             return chave
     return 'bl2'
 
+def normalizar_resolucao(raw_res):
+    texto = str(raw_res or RESOLUCAO_PADRAO).strip().lower()
+    if texto in ("2 mp", "2mp", "2_mp", "2"):
+        return "2 MP"
+    return "4 MP"
+
+def normalizar_prompt_version(raw_ver):
+    texto = str(raw_ver or "").strip().lower()
+    if texto in ("v1.0", "1.0"):
+        return "v1.0"
+    if texto in ("v1.1", "1.1"):
+        return "v1.1"
+    if texto in ("v1.2", "1.2") or texto.startswith("v1.2"):
+        return PROMPT_VERSION_PADRAO
+    return PROMPT_VERSION_PADRAO
+
 # ==============================================================================
-# PROMPT CURTO CIRURGICO (v1.1-calibracao-bl2-bl4-4mp)
+# VERSOES DE PROMPT PARA EXPERIMENTOS CONTROLADOS (v1.0 / v1.1 / v1.2)
 # ==============================================================================
 DESCRICAO_COR_CURTA = {
     'bl1': "BL1 ultra bright white porcelain veneers.",
@@ -230,14 +243,37 @@ DESCRICAO_COR_CURTA = {
     'bl4': "BL4 warm natural ivory porcelain veneers, soft natural shade, not stark white.",
 }
 
-def montar_prompt_completo(selected_color):
+def montar_prompt_por_versao(selected_color, versao_efetiva):
     cor_norm = normalizar_cor_bl(selected_color)
     cor_linha = DESCRICAO_COR_CURTA.get(cor_norm, DESCRICAO_COR_CURTA['bl2'])
+
+    if versao_efetiva == "v1.0":
+        return f"""Dental veneer simulation.
+
+{cor_linha}
+
+Preserve face, lips, gingiva, and natural facial proportions."""
+
+    if versao_efetiva == "v1.1":
+        return f"""Dental veneer simulation.
+Close visible diastemas and align upper incisors naturally.
+
+{cor_linha}
+
+Modify visible teeth only.
+Preserve face, lips, and gingiva."""
+
+    # v1.2 (padrao atual com prioridade explicita para fechar diastema interincisal)
     return f"""Dental veneer simulation.
 
-Close all visible diastemas.
-Create ideal interproximal contacts.
-No visible gap between upper central incisors.
+Priority task: close interincisal diastema completely.
+Do not leave any visible space between upper central incisors.
+This requirement is more important than maintaining original tooth width.
+
+Close all visible diastemas completely.
+Upper central incisors must touch with ideal interproximal contacts.
+No visible gap or space between upper central incisors.
+Widen veneers as needed to close gaps.
 
 {cor_linha}
 
@@ -246,6 +282,9 @@ Modify visible teeth only.
 Preserve face.
 Preserve lips.
 Preserve gingiva."""
+
+def calcular_prompt_hash(prompt_text):
+    return hashlib.sha256(prompt_text.encode("utf-8")).hexdigest()[:12]
 
 def carregar_catalogo_seeds_db():
     """Le seeds ativas e bloqueadas do PostgreSQL com cache em memoria de 5 minutos."""
@@ -290,13 +329,18 @@ def sortear_seed_segura():
         if candidata not in bloqueadas:
             return candidata
 
-def obter_config_cor(selected_color, seed_override=None):
+def obter_config_simulacao(selected_color, seed_override=None, prompt_ver_override=None, res_override=None):
     cor_norm = normalizar_cor_bl(selected_color)
-    prompt_text = montar_prompt_completo(cor_norm)
+    versao_efetiva = normalizar_prompt_version(prompt_ver_override) if LAB_MODE else PROMPT_VERSION_PADRAO
+    resolucao_efetiva = normalizar_resolucao(res_override) if LAB_MODE else RESOLUCAO_PADRAO
+
+    prompt_text = montar_prompt_por_versao(cor_norm, versao_efetiva)
+    p_hash = calcular_prompt_hash(prompt_text)
+
     if seed_override is not None and str(seed_override).strip() != "":
         try:
             seed_usada = int(seed_override)
-            origem_seed = "OVERRIDE_APP"
+            origem_seed = "LAB_OVERRIDE" if LAB_MODE else "OVERRIDE_APP"
         except (ValueError, TypeError):
             seed_usada = sortear_seed_segura()
             origem_seed = "POOL_PREMIUM_DB" if USAR_POOL_PREMIUM else "ALEATORIA_SEGURA"
@@ -309,7 +353,8 @@ def obter_config_cor(selected_color, seed_override=None):
     else:
         seed_usada = sortear_seed_segura()
         origem_seed = "ALEATORIA_SEGURA"
-    return cor_norm, prompt_text, seed_usada, origem_seed
+
+    return cor_norm, prompt_text, p_hash, versao_efetiva, resolucao_efetiva, seed_usada, origem_seed
 
 # Tabela oficial Mercado Pago (Taxa base vendedora: 4.98% | Acrescimos parcelado comprador 2x a 10x)
 TAXA_BASE_CARTAO = 0.0498
@@ -450,6 +495,8 @@ def init_db():
                         origem_seed VARCHAR(40) NOT NULL,
                         cor VARCHAR(10) NOT NULL,
                         prompt_version VARCHAR(50) NOT NULL,
+                        prompt_hash VARCHAR(32),
+                        resolution VARCHAR(16) DEFAULT '4 MP',
                         prediction_id VARCHAR(100),
                         tempo_segundos NUMERIC(6, 2),
                         raw_w INTEGER,
@@ -463,6 +510,8 @@ def init_db():
                     );
                 """)
 
+                cur.execute("ALTER TABLE simulacoes ADD COLUMN IF NOT EXISTS prompt_hash VARCHAR(32);")
+                cur.execute("ALTER TABLE simulacoes ADD COLUMN IF NOT EXISTS resolution VARCHAR(16) DEFAULT '4 MP';")
                 cur.execute("ALTER TABLE simulacoes ADD COLUMN IF NOT EXISTS raw_w INTEGER;")
                 cur.execute("ALTER TABLE simulacoes ADD COLUMN IF NOT EXISTS raw_h INTEGER;")
                 cur.execute("ALTER TABLE simulacoes ADD COLUMN IF NOT EXISTS arquivo_kb NUMERIC(8, 1);")
@@ -473,6 +522,7 @@ def init_db():
 
                 cur.execute("CREATE INDEX IF NOT EXISTS idx_sim_seed ON simulacoes(seed_usada);")
                 cur.execute("CREATE INDEX IF NOT EXISTS idx_sim_resultado ON simulacoes(resultado);")
+                cur.execute("CREATE INDEX IF NOT EXISTS idx_sim_matriz ON simulacoes(seed_usada, prompt_version, resolution);")
 
                 cur.execute("""
                     CREATE TABLE IF NOT EXISTS seed_catalogo (
@@ -519,7 +569,7 @@ def init_db():
 
 init_db()
 
-print(f"Servidor iniciado com Flux 2 Pro (4 MP | {PROMPT_VERSION} | Transacoes + Replay Guard + Auditoria Admin) + Mercado Pago")
+print(f"Servidor iniciado com Flux 2 Pro ({RESOLUCAO_PADRAO} | {PROMPT_VERSION_PADRAO} | LAB_MODE={LAB_MODE}) + Mercado Pago")
 
 def registrar_historico_seed(cur, seed_val, acao, classificacao_nova, ativa_nova, origem, motivo):
     cur.execute("""
@@ -671,6 +721,63 @@ def calcular_score_ponderado(media, total_avaliadas):
     m = float(MIN_AVALIACOES_DECISAO)
     score = ((v * float(media)) + (m * MEDIA_PRIOR_BAYESIANA)) / (v + m)
     return round(score, 3)
+
+@app.route('/lab-matriz', methods=['GET'])
+@exigir_admin
+def lab_matriz():
+    """Lista execucoes agrupadas por (seed_usada, prompt_version, prompt_hash, resolution) para testes controlados."""
+    try:
+        conn = get_db_connection()
+        with conn:
+            with conn.cursor() as cur:
+                cur.execute("""
+                    SELECT
+                        id,
+                        seed_usada,
+                        origem_seed,
+                        prompt_version,
+                        prompt_hash,
+                        resolution,
+                        cor,
+                        tempo_segundos,
+                        nota_qualidade,
+                        resultado,
+                        motivo_ruim,
+                        criado_em
+                    FROM simulacoes
+                    ORDER BY id DESC
+                    LIMIT 50;
+                """)
+                rows = cur.fetchall()
+        conn.close()
+
+        itens = [
+            {
+                "simulacao_id": int(r[0]),
+                "seed": int(r[1]),
+                "origem_seed": r[2],
+                "prompt_version": r[3],
+                "prompt_hash": r[4],
+                "resolution": r[5],
+                "cor": r[6],
+                "tempo_segundos": float(r[7]) if r[7] is not None else None,
+                "nota_qualidade": r[8],
+                "resultado": r[9],
+                "motivo_ruim": r[10],
+                "criado_em": r[11].isoformat() if r[11] else None
+            }
+            for r in rows
+        ]
+
+        return jsonify({
+            "success": True,
+            "lab_mode": LAB_MODE,
+            "lab_cobra_creditos": LAB_COBRAR_CREDITOS,
+            "total": len(itens),
+            "execucoes": itens
+        }), 200
+    except Exception as e:
+        return jsonify({"success": False, "error": str(e)}), 500
 
 @app.route('/gerenciar-seed', methods=['POST'])
 @exigir_admin
@@ -1044,7 +1151,9 @@ def dashboard_curadoria():
         return jsonify({
             "success": True,
             "modo_producao_ativo": USAR_POOL_PREMIUM,
-            "prompt_version": PROMPT_VERSION,
+            "lab_mode": LAB_MODE,
+            "prompt_version": PROMPT_VERSION_PADRAO,
+            "resolution": RESOLUCAO_PADRAO,
             "admin_protegido": bool(ADMIN_API_KEY),
             "seeds_catalogadas": int(cat_row[0] or 0),
             "ouro": int(cat_row[1] or 0),
@@ -1843,9 +1952,13 @@ def process_smile():
     api_key = data.get('api_key', '').strip().lower()
     device_id = data.get('device_id', '').strip()
     seed_override = data.get('seed')
+    prompt_ver_override = data.get('prompt_version')
+    res_override = data.get('resolution')
 
     if not api_key:
         return jsonify({"success": False, "error": "Faca login e valide seu e-mail para simular."}), 401
+
+    cobrar_credito_nesta_execucao = not (LAB_MODE and not LAB_COBRAR_CREDITOS)
 
     conn = get_db_connection()
     try:
@@ -1870,7 +1983,7 @@ def process_smile():
                     conn.close()
                     return jsonify({"success": False, "error": msg_disp}), 403
 
-                if creditos_atuais <= 0:
+                if cobrar_credito_nesta_execucao and creditos_atuais <= 0:
                     conn.close()
                     return jsonify({"success": False, "error": "Creditos insuficientes."}), 403
     except Exception as e:
@@ -1910,14 +2023,24 @@ def process_smile():
         proc_w, proc_h = rgb_image.size
         proc_mp = calcular_mp(proc_w, proc_h)
 
-        cor_norm, prompt_text, seed_usada, origem_seed = obter_config_cor(raw_color, seed_override)
+        (
+            cor_norm,
+            prompt_text,
+            p_hash,
+            versao_efetiva,
+            resolucao_efetiva,
+            seed_usada,
+            origem_seed
+        ) = obter_config_simulacao(raw_color, seed_override, prompt_ver_override, res_override)
+
         ref_info = ESCALA_BL_REFERENCIA.get(cor_norm, ESCALA_BL_REFERENCIA['bl2'])
 
         print("=" * 64)
         print(f"[ENTRADA RECEBIDA] Usuario: {api_key} | Device: {device_id or 'N/A'} | Cor: {cor_norm.upper()} (raw={raw_color}) | Ref: {ref_info['tons']}")
         print(f"[DIMENSOES RAW] {raw_w}x{raw_h} ({raw_mp:.2f} MP) | Peso: {arquivo_kb} KB")
         print(f"[DIMENSOES PROC] {proc_w}x{proc_h} ({proc_mp:.2f} MP) | Proporcao preservada")
-        print(f"[{PROMPT_VERSION} | 4MP] Seed: {seed_usada} ({origem_seed}) | Chars: {len(prompt_text)}\n{prompt_text}")
+        print(f"[PROMPT HASH] {p_hash} | Versao: {versao_efetiva} | Res: {resolucao_efetiva} | Seed: {seed_usada} ({origem_seed}) | LAB={LAB_MODE}")
+        print(f"[PROMPT TEXTO] Chars: {len(prompt_text)}\n{prompt_text}")
         print("=" * 64)
 
         buf_rep = io.BytesIO()
@@ -1947,14 +2070,14 @@ def process_smile():
         input_image_url = file_data.get("urls", {}).get("get") or file_data.get("url")
 
         t_ia = time.time()
-        print(f"[REPLICATE IA] Disparando black-forest-labs/flux-2-pro | aspect_ratio=match_input_image | resolution=4 MP | output_format=png | seed={seed_usada} ({origem_seed})...")
+        print(f"[REPLICATE IA] Disparando black-forest-labs/flux-2-pro | aspect_ratio=match_input_image | resolution={resolucao_efetiva} | output_format=png | seed={seed_usada} ({origem_seed})...")
 
         payload = {
             "input": {
                 "prompt": prompt_text,
                 "input_images": [input_image_url],
                 "aspect_ratio": "match_input_image",
-                "resolution": "4 MP",
+                "resolution": resolucao_efetiva,
                 "seed": seed_usada,
                 "output_format": "png",
                 "safety_tolerance": 2
@@ -2038,26 +2161,31 @@ def process_smile():
 
         with conn:
             with conn.cursor() as cur:
-                cur.execute("UPDATE usuarios SET creditos = creditos - 1 WHERE api_key = %s OR email = %s RETURNING creditos;", (api_key, api_key))
-                novo_saldo = cur.fetchone()[0]
+                if cobrar_credito_nesta_execucao:
+                    cur.execute("UPDATE usuarios SET creditos = creditos - 1 WHERE api_key = %s OR email = %s RETURNING creditos;", (api_key, api_key))
+                    novo_saldo = cur.fetchone()[0]
+                else:
+                    novo_saldo = creditos_atuais
 
                 cur.execute("""
                     INSERT INTO simulacoes (
                         email_dentista, seed_usada, origem_seed, cor, prompt_version,
-                        prediction_id, tempo_segundos, raw_w, raw_h, arquivo_kb
+                        prompt_hash, resolution, prediction_id, tempo_segundos,
+                        raw_w, raw_h, arquivo_kb
                     )
-                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                     RETURNING id;
                 """, (
-                    api_key, seed_usada, origem_seed, cor_norm, PROMPT_VERSION,
-                    pred_id, round(total_elapsed, 2), raw_w, raw_h, arquivo_kb
+                    api_key, seed_usada, origem_seed, cor_norm, versao_efetiva,
+                    p_hash, resolucao_efetiva, pred_id, round(total_elapsed, 2),
+                    raw_w, raw_h, arquivo_kb
                 ))
                 simulacao_id = cur.fetchone()[0]
 
         conn.close()
 
         print("=" * 64)
-        print(f"[RESUMO SIMULACAO #{simulacao_id}] Cor: {cor_norm.upper()} | Seed: {seed_usada} ({origem_seed}) | Prompt: {PROMPT_VERSION} | Pred: {pred_id} | Raw: {raw_w}x{raw_h} ({arquivo_kb}KB) -> Saida: {out_w}x{out_h} ({out_mp:.2f}MP) | Creditos restantes: {novo_saldo}")
+        print(f"[RESUMO SIMULACAO #{simulacao_id}] Cor: {cor_norm.upper()} | Seed: {seed_usada} ({origem_seed}) | Prompt: {versao_efetiva} (#{p_hash}) | Res: {resolucao_efetiva} | Pred: {pred_id} | Raw: {raw_w}x{raw_h} ({arquivo_kb}KB) -> Saida: {out_w}x{out_h} ({out_mp:.2f}MP) | Creditos restantes: {novo_saldo}")
         print("=" * 64)
 
         return jsonify({
@@ -2066,7 +2194,10 @@ def process_smile():
             "processed_image": processed_b64,
             "creditos_restantes": novo_saldo,
             "seed_usada": seed_usada,
-            "simulacao_id": simulacao_id
+            "simulacao_id": simulacao_id,
+            "prompt_version": versao_efetiva,
+            "prompt_hash": p_hash,
+            "resolution": resolucao_efetiva
         }), 200
 
     except Exception as e:
