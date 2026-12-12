@@ -20,7 +20,7 @@ app = Flask(__name__)
 # BANCO DE CURADORIA, AUDITORIA DE SEEDS E MODO LABORATÓRIO (DENTAL SMILE)
 # ==============================================================================
 PROMPT_VERSION_PADRAO = "v1.2-calibracao-bl2-bl4-4mp-diastema"
-RESOLUCAO_PADRAO = "4 MP"
+RESOLUCAO_PADRAO = "2 MP"
 SEED_GOLD = 561870
 
 USAR_POOL_PREMIUM = False
@@ -221,7 +221,9 @@ def normalizar_resolucao(raw_res):
     texto = str(raw_res or RESOLUCAO_PADRAO).strip().lower()
     if texto in ("2 mp", "2mp", "2_mp", "2"):
         return "2 MP"
-    return "4 MP"
+    if texto in ("4 mp", "4mp", "4_mp", "4"):
+        return "4 MP"
+    return RESOLUCAO_PADRAO
 
 def normalizar_prompt_version(raw_ver):
     texto = str(raw_ver or "").strip().lower()
@@ -496,7 +498,7 @@ def init_db():
                         cor VARCHAR(10) NOT NULL,
                         prompt_version VARCHAR(50) NOT NULL,
                         prompt_hash VARCHAR(32),
-                        resolution VARCHAR(16) DEFAULT '4 MP',
+                        resolution VARCHAR(16) DEFAULT '2 MP',
                         prediction_id VARCHAR(100),
                         tempo_segundos NUMERIC(6, 2),
                         raw_w INTEGER,
@@ -511,7 +513,7 @@ def init_db():
                 """)
 
                 cur.execute("ALTER TABLE simulacoes ADD COLUMN IF NOT EXISTS prompt_hash VARCHAR(32);")
-                cur.execute("ALTER TABLE simulacoes ADD COLUMN IF NOT EXISTS resolution VARCHAR(16) DEFAULT '4 MP';")
+                cur.execute("ALTER TABLE simulacoes ADD COLUMN IF NOT EXISTS resolution VARCHAR(16) DEFAULT '2 MP';")
                 cur.execute("ALTER TABLE simulacoes ADD COLUMN IF NOT EXISTS raw_w INTEGER;")
                 cur.execute("ALTER TABLE simulacoes ADD COLUMN IF NOT EXISTS raw_h INTEGER;")
                 cur.execute("ALTER TABLE simulacoes ADD COLUMN IF NOT EXISTS arquivo_kb NUMERIC(8, 1);")
