@@ -6,7 +6,35 @@ import 'package:path_provider/path_provider.dart';
 import 'package:printing/printing.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
+import 'api_service.dart';
 import 'adjust_smile_screen.dart';
+
+final Map<int, List<dynamic>> _kChipsPorNota = {
+  1: [
+    {'codigo': 'ARTEFATO_FACIAL', 'label': 'Alterou rosto/barba'},
+    {'codigo': 'DIASTEMA_ABERTO', 'label': 'Diastema aberto'},
+    {'codigo': 'COR_FORA_BL', 'label': 'Cor fora da escala BL'},
+    {'codigo': 'QUALIDADE_IMAGEM', 'label': 'Qualidade ruim'},
+  ],
+  2: [
+    {'codigo': 'DIASTEMA_ABERTO', 'label': 'Diastema não fechou'},
+    {'codigo': 'NAO_COBRIU_FALHA', 'label': 'Não cobriu dente faltante'},
+    {'codigo': 'COR_FORA_BL', 'label': 'Cor fora da escala BL'},
+    {'codigo': 'ARTEFATO_FACIAL', 'label': 'Alterou rosto/barba'},
+  ],
+  3: [
+    {'codigo': 'DIASTEMA_PARCIAL', 'label': 'Diastema fechou parcialmente'},
+    {'codigo': 'NAO_AUMENTOU_DENTES', 'label': 'Não aumentou os dentes'},
+    {'codigo': 'NAO_COBRIU_FALHA', 'label': 'Faltou cobrir dente faltante'},
+    {'codigo': 'COR_IMPRECISA', 'label': 'Coloração imprecisa'},
+  ],
+  4: [
+    {'codigo': 'POUCO_AUMENTO_DENTES', 'label': 'Aumentou pouco os dentes'},
+    {'codigo': 'AJUSTE_ALINHAMENTO', 'label': 'Ajustar alinhamento fino'},
+    {'codigo': 'AJUSTE_CONTORNO', 'label': 'Refinar contorno incisal'},
+    {'codigo': 'TEXTURA_DENTE', 'label': 'Textura / brilho dental'},
+  ],
+};
 
 class CompareScreen extends StatefulWidget {
   const CompareScreen({super.key});
@@ -37,6 +65,20 @@ class _CompareScreenState extends State<CompareScreen>
   String? _simulationDate;
   String? _userEmail;
 
+  // Metadados do backend para curadoria (PostgreSQL)
+  int? _backendSimulacaoId;
+  int? _seedUsada;
+  String? _casoReferencia;
+  String? _promptVersion;
+  String? _promptHash;
+  String? _resolution;
+
+  // Estado da avaliacao de curadoria (1 a 5 estrelas + motivo contextual)
+  int? _notaCuradoria;
+  String? _motivoCuradoria;
+  bool _enviandoAvaliacao = false;
+  bool _avaliacaoEnviada = false;
+
   bool _isInit = true;
   bool _idInicializado = false;
   bool _salvouAutomatico = false;
@@ -52,6 +94,7 @@ class _CompareScreenState extends State<CompareScreen>
   late final Animation<double> _autoSlideAnimation;
 
   static const String _kHideHistoryPdfTipKey = 'ocultar_aviso_historico';
+  static const String _kCuradorEmail = 'ricardodasilva339@gmail.com';
 
   @override
   void initState() {
@@ -80,6 +123,111 @@ class _CompareScreenState extends State<CompareScreen>
         });
       }
     });
+  }
+
+  bool get _exibirPainelCuradoria {
+    final emailNorm = (_userEmail ?? '').trim().toLowerCase();
+    return emailNorm == _kCuradorEmail && _backendSimulacaoId != null;
+  }
+
+  String _classificarResultadoPorNota(int nota) {
+    if (nota >= 5) return 'EXCELENTE';
+    if (nota == 4) return 'BOA';
+    if (nota == 3) return 'MEDIA';
+    return 'RUIM';
+  }
+
+  String _tituloFaixaNota(int nota) {
+    switch (nota) {
+      case 5:
+        return '5★ Excelente — Cumpriu todo o prompt';
+      case 4:
+        return '4★ Boa — Faltou um detalhe para 5★:';
+      case 3:
+        return '3★ Média — O que comprometeu o resultado?';
+      case 2:
+        return '2★ Ruim — Qual foi o problema principal?';
+      default:
+        return '1★ Muito Ruim — Qual foi a falha grave?';
+    }
+  }
+
+  Future<void> _enviarAvaliacaoCuradoria(int nota, {String? motivo}) async {
+    if (_backendSimulacaoId == null || _enviandoAvaliacao) return;
+
+    final resultadoStr = _classificarResultadoPorNota(nota);
+    final motivoFinal = (nota == 5) ? null : motivo;
+
+    setState(() {
+      _notaCuradoria = nota;
+      _motivoCuradoria = motivoFinal;
+      _enviandoAvaliacao = true;
+    });
+
+    final resp = await ApiService.avaliarSimulacao(
+      simulacaoId: _backendSimulacaoId,
+      notaQualidade: nota,
+      resultado: resultadoStr,
+      motivoRuim: motivoFinal,
+    );
+
+    if (!mounted) return;
+
+    final ok = resp is Map && resp['success'] == true;
+    setState(() {
+      _enviandoAvaliacao = false;
+      if (ok) {
+        _avaliacaoEnviada = true;
+      }
+    });
+
+    if (ok) {
+      final notaAtual = _notesController.text.trim().isEmpty
+          ? 'Sem observações'
+          : _notesController.text.trim();
+      await _salvarNoHistorico(notaAtual);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            motivoFinal != null
+                ? 'Curadoria salva: $nota★ ($resultadoStr • $motivoFinal)'
+                : 'Curadoria salva: $nota★ ($resultadoStr)',
+          ),
+          backgroundColor:
+          nota >= 4 ? Colors.green.shade700 : Colors.orange.shade800,
+          duration: const Duration(seconds: 2),
+        ),
+      );
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            resp is Map && resp['error'] != null
+                ? resp['error'].toString()
+                : 'Não foi possível enviar a avaliação.',
+          ),
+          backgroundColor: Colors.redAccent,
+        ),
+      );
+    }
+  }
+
+  void _selecionarEstrelaCuradoria(int nota) {
+    setState(() {
+      _notaCuradoria = nota;
+      if (nota == 5) {
+        _motivoCuradoria = null;
+      } else {
+        final opcoes = _kChipsPorNota[nota] ?? const [];
+        final aindaValido = opcoes.any((c) => c['codigo'] == _motivoCuradoria);
+        if (!aindaValido) {
+          _motivoCuradoria = null;
+        }
+      }
+    });
+
+    _enviarAvaliacaoCuradoria(nota, motivo: _motivoCuradoria);
   }
 
   void _ativarAutoSlide() {
@@ -354,6 +502,35 @@ class _CompareScreenState extends State<CompareScreen>
         _selectedColor = args['color'] ?? 'BL3';
         _selectedShape = args['shape'] ?? 'Natural';
         idRecebido = args['simulationId'] as String?;
+
+        final rawBackendId = args['simulacao_id'] ?? args['backendSimulacaoId'];
+        if (rawBackendId is int) {
+          _backendSimulacaoId = rawBackendId;
+        } else if (rawBackendId != null) {
+          _backendSimulacaoId = int.tryParse(rawBackendId.toString());
+        }
+
+        final rawSeed = args['seed_usada'] ?? args['seedUsada'];
+        if (rawSeed is int) {
+          _seedUsada = rawSeed;
+        } else if (rawSeed != null) {
+          _seedUsada = int.tryParse(rawSeed.toString());
+        }
+
+        _casoReferencia =
+            (args['caso_referencia'] ?? args['casoReferencia'])?.toString();
+        _promptVersion =
+            (args['prompt_version'] ?? args['promptVersion'])?.toString();
+        _promptHash = (args['prompt_hash'] ?? args['promptHash'])?.toString();
+        _resolution = args['resolution']?.toString();
+
+        final rawNota = args['nota_qualidade'] ?? args['notaCuradoria'];
+        if (rawNota is int) {
+          _notaCuradoria = rawNota;
+          _avaliacaoEnviada = true;
+        }
+        _motivoCuradoria =
+            (args['motivo_ruim'] ?? args['motivoCuradoria'])?.toString();
 
         final rawDate = args['date'] ?? args['createdAt'] ?? args['dataHora'];
         if (rawDate != null && rawDate.toString().trim().isNotEmpty) {
@@ -663,6 +840,14 @@ class _CompareScreenState extends State<CompareScreen>
       'shape': _selectedShape,
       'notes': noteText,
       'userEmail': emailDono,
+      if (_backendSimulacaoId != null) 'backendSimulacaoId': _backendSimulacaoId,
+      if (_seedUsada != null) 'seedUsada': _seedUsada,
+      if (_casoReferencia != null) 'casoReferencia': _casoReferencia,
+      if (_promptVersion != null) 'promptVersion': _promptVersion,
+      if (_promptHash != null) 'promptHash': _promptHash,
+      if (_resolution != null) 'resolution': _resolution,
+      if (_notaCuradoria != null) 'notaCuradoria': _notaCuradoria,
+      if (_motivoCuradoria != null) 'motivoCuradoria': _motivoCuradoria,
     };
 
     int? indiceExistente;
@@ -730,6 +915,182 @@ class _CompareScreenState extends State<CompareScreen>
 
     if (!mounted) return;
     Navigator.pushNamedAndRemoveUntil(context, '/', (route) => false);
+  }
+
+  Widget _buildCardCuradoriaLab() {
+    final opcoesChips = (_notaCuradoria != null && _notaCuradoria! < 5)
+        ? (_kChipsPorNota[_notaCuradoria!] ?? const [])
+        : const <dynamic>[];
+
+    final Color corBorda = _notaCuradoria == null
+        ? const Color(0xFF5C6BC0).withOpacity(0.35)
+        : (_notaCuradoria! >= 4
+        ? Colors.green.shade600
+        : (_notaCuradoria == 3
+        ? Colors.amber.shade700
+        : Colors.redAccent));
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF4F6FB),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: corBorda, width: 1.4),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.science_outlined,
+                  size: 18, color: Color(0xFF5C6BC0)),
+              const SizedBox(width: 6),
+              const Expanded(
+                child: Text(
+                  'Curadoria IA (Banco de Dados)',
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF1E293B),
+                  ),
+                ),
+              ),
+              if (_enviandoAvaliacao)
+                const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              else if (_avaliacaoEnviada)
+                Container(
+                  padding:
+                  const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: Colors.green.shade100,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Text(
+                    'Salvo #$_backendSimulacaoId',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.green.shade800,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Seed: ${_seedUsada ?? "-"}  •  Hash: ${_promptHash ?? "-"}  •  ${_resolution ?? "4 MP"}${_casoReferencia != null && _casoReferencia!.isNotEmpty ? "  •  $_casoReferencia" : ""}',
+            style: const TextStyle(
+              fontSize: 11.5,
+              color: Colors.black54,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            children: List.generate(5, (index) {
+              final estrela = index + 1;
+              final ativa =
+                  _notaCuradoria != null && estrela <= _notaCuradoria!;
+              return InkWell(
+                borderRadius: BorderRadius.circular(24),
+                onTap: _enviandoAvaliacao
+                    ? null
+                    : () => _selecionarEstrelaCuradoria(estrela),
+                child: Padding(
+                  padding:
+                  const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                  child: Column(
+                    children: [
+                      Icon(
+                        ativa ? Icons.star_rounded : Icons.star_border_rounded,
+                        size: 36,
+                        color: ativa
+                            ? (estrela >= 4
+                            ? Colors.amber.shade600
+                            : (_notaCuradoria == 3
+                            ? Colors.orange.shade600
+                            : Colors.redAccent))
+                            : Colors.grey.shade400,
+                      ),
+                      Text(
+                        '$estrela★',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight:
+                          ativa ? FontWeight.w700 : FontWeight.w500,
+                          color: ativa ? Colors.black87 : Colors.black45,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            }),
+          ),
+          if (_notaCuradoria != null) ...[
+            const SizedBox(height: 8),
+            Text(
+              _tituloFaixaNota(_notaCuradoria!),
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+                color: _notaCuradoria == 5
+                    ? Colors.green.shade800
+                    : (_notaCuradoria == 4
+                    ? Colors.indigo.shade800
+                    : Colors.red.shade800),
+              ),
+            ),
+          ],
+          if (opcoesChips.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: opcoesChips.map((chip) {
+                final codigo = chip['codigo']!;
+                final label = chip['label']!;
+                final selecionado = _motivoCuradoria == codigo;
+                return ChoiceChip(
+                  label: Text(
+                    label,
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      color: selecionado ? Colors.white : Colors.black87,
+                    ),
+                  ),
+                  selected: selecionado,
+                  selectedColor: _notaCuradoria == 4
+                      ? const Color(0xFF5C6BC0)
+                      : (_notaCuradoria == 3
+                      ? Colors.orange.shade700
+                      : Colors.redAccent),
+                  backgroundColor: Colors.white,
+                  side: BorderSide(
+                    color: selecionado ? Colors.transparent : Colors.black26,
+                  ),
+                  onSelected: _enviandoAvaliacao
+                      ? null
+                      : (_) {
+                    _enviarAvaliacaoCuradoria(
+                      _notaCuradoria!,
+                      motivo: codigo,
+                    );
+                  },
+                );
+              }).toList(),
+            ),
+          ],
+        ],
+      ),
+    );
   }
 
   Widget _buildModoDeslizante(File? originalFile, File? processedFile) {
@@ -1263,6 +1624,12 @@ class _CompareScreenState extends State<CompareScreen>
                         ? _buildModoLadoALado(originalFile, processedFile)
                         : _buildModoDeslizante(originalFile, processedFile),
                   ),
+
+                  // Painel de Curadoria IA (visivel apenas para ricardodasilva339@gmail.com)
+                  if (_exibirPainelCuradoria) ...[
+                    const SizedBox(height: 16),
+                    _buildCardCuradoriaLab(),
+                  ],
 
                   const SizedBox(height: 16),
 

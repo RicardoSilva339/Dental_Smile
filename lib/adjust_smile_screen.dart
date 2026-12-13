@@ -2,7 +2,7 @@ import 'dart:io';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:hive_flutter/hive_flutter.dart';
-import 'package:dental_smile/api_service.dart';
+import 'api_service.dart';
 import 'plans_screen.dart';
 
 class AdjustSmileScreen extends StatefulWidget {
@@ -130,8 +130,19 @@ class _AdjustSmileScreenState extends State<AdjustSmileScreen> {
       _isProcessing = true;
     });
 
+    final String idParaEnviar =
+    (widget.simulationId != null && widget.simulationId!.isNotEmpty)
+        ? widget.simulationId!
+        : await _gerarProximoIdSimulacao();
+
     String? processedImagePath;
     String? originalPaddedPath;
+    int? backendSimulacaoId;
+    int? seedUsada;
+    String? casoReferenciaRetornado;
+    String? promptVersionRetornado;
+    String? promptHashRetornado;
+    String? resolutionRetornada;
     bool simulacaoSucesso = false;
 
     try {
@@ -148,12 +159,33 @@ class _AdjustSmileScreenState extends State<AdjustSmileScreen> {
         size: 'Médio',
         apiKey: apiKey.isNotEmpty ? apiKey : '',
         deviceId: deviceId,
+        casoReferencia: idParaEnviar,
       );
 
       if (resultado['success'] == true && resultado['imagePath'] != null) {
         simulacaoSucesso = true;
         processedImagePath = resultado['imagePath'];
         originalPaddedPath = resultado['originalImagePath'] ?? widget.image.path;
+
+        final rawBackendId = resultado['simulacao_id'];
+        if (rawBackendId is int) {
+          backendSimulacaoId = rawBackendId;
+        } else if (rawBackendId != null) {
+          backendSimulacaoId = int.tryParse(rawBackendId.toString());
+        }
+
+        final rawSeed = resultado['seed_usada'];
+        if (rawSeed is int) {
+          seedUsada = rawSeed;
+        } else if (rawSeed != null) {
+          seedUsada = int.tryParse(rawSeed.toString());
+        }
+
+        casoReferenciaRetornado =
+            resultado['caso_referencia']?.toString() ?? idParaEnviar;
+        promptVersionRetornado = resultado['prompt_version']?.toString();
+        promptHashRetornado = resultado['prompt_hash']?.toString();
+        resolutionRetornada = resultado['resolution']?.toString();
 
         if (mounted) {
           setState(() {
@@ -195,13 +227,6 @@ class _AdjustSmileScreenState extends State<AdjustSmileScreen> {
       return;
     }
 
-    final String idParaEnviar =
-    (widget.simulationId != null && widget.simulationId!.isNotEmpty)
-        ? widget.simulationId!
-        : await _gerarProximoIdSimulacao();
-
-    if (!mounted) return;
-
     Navigator.pushReplacementNamed(
       context,
       '/compare',
@@ -214,6 +239,14 @@ class _AdjustSmileScreenState extends State<AdjustSmileScreen> {
         'simulationId': idParaEnviar,
         'date': DateTime.now().toIso8601String(),
         'userEmail': apiKey,
+        if (backendSimulacaoId != null) 'simulacao_id': backendSimulacaoId,
+        if (seedUsada != null) 'seed_usada': seedUsada,
+        if (casoReferenciaRetornado != null)
+          'caso_referencia': casoReferenciaRetornado,
+        if (promptVersionRetornado != null)
+          'prompt_version': promptVersionRetornado,
+        if (promptHashRetornado != null) 'prompt_hash': promptHashRetornado,
+        if (resolutionRetornada != null) 'resolution': resolutionRetornada,
       },
     );
   }

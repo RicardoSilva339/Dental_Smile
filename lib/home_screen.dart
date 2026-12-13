@@ -16,6 +16,50 @@ class _HomeScreenState extends State<HomeScreen>
   // Flag estática: evita verificações pesadas repetidas na mesma sessão
   static bool _jaInicializouSessao = false;
 
+  // Etapas do carrossel de boas-vindas e guia rápido
+  static const List _etapasGuia = [
+    {
+      'icone': Icons.auto_awesome,
+      'cor': Color(0xFF5C6BC0),
+      'titulo': 'Como obter a simulação perfeita?',
+      'destaque': 'Resultados naturais para seus pacientes.',
+      'texto':
+      'Seguindo estas recomendações simples, os resultados ficam muito mais fiéis e seus pacientes visualizarão com clareza o potencial do tratamento odontológico.',
+    },
+    {
+      'icone': Icons.wb_sunny_outlined,
+      'cor': Color(0xFFFFA000),
+      'titulo': '1. Boa iluminação',
+      'destaque': 'Boa luz, sem sombras.',
+      'texto':
+      'Tire a foto em ambiente bem iluminado ou com luz natural. A qualidade da iluminação influencia diretamente a tonalidade e o brilho natural dos dentes.',
+    },
+    {
+      'icone': Icons.face_retouching_natural,
+      'cor': Color(0xFF00897B),
+      'titulo': '2. Rosto e sorriso visíveis',
+      'destaque': 'Rosto livre e bem visível.',
+      'texto':
+      'Mantenha o rosto visível da testa ao queixo, sem cabelos, mãos ou sombras cobrindo a região da boca. Quanto mais nítido o sorriso, mais preciso será o resultado.',
+    },
+    {
+      'icone': Icons.center_focus_strong_outlined,
+      'cor': Color(0xFF3949AB),
+      'titulo': '3. Enquadramento próximo',
+      'destaque': 'Aproxime o zoom do rosto.',
+      'texto':
+      'Preencha o enquadramento com o rosto do paciente e evite fotos tiradas de muito longe. Detalhes bem definidos garantem um encaixe muito mais realista.',
+    },
+    {
+      'icone': Icons.verified_user_outlined,
+      'cor': Color(0xFF303F9F),
+      'titulo': 'Privacidade, IA e Teste Grátis',
+      'destaque': '100% seguro e com 1 simulação gratuita.',
+      'texto':
+      'O Dental Smile gera prévias odontológicas com Inteligência Artificial. Suas fotos e resultados não ficam armazenados em nossos servidores após o processamento, jamais serão usados para treinamento de modelos de IA.\n\nCrie seu perfil, confirme o código enviado ao seu e-mail e receba 1 crédito gratuito para realizar seu teste inicial!',
+    },
+  ];
+
   int _creditos = 0;
   bool _isLoadingCredits = false;
   Timer? _timerAvisoServidor;
@@ -61,78 +105,6 @@ class _HomeScreenState extends State<HomeScreen>
     return boxUser.get('email', defaultValue: '') as String;
   }
 
-  // Guia Rápido integrado (sem depender de imports externos)
-  void _exibirGuiaRapido() {
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Row(
-          children: [
-            Icon(Icons.auto_awesome, color: Color(0xFF5C6BC0), size: 26),
-            SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                'Guia Rápido - Dental Smile',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
-              ),
-            ),
-          ],
-        ),
-        content: const SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                '1. Fotografe ou escolha uma foto',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-              ),
-              SizedBox(height: 2),
-              Text(
-                'Enquadre o rosto do paciente com boa iluminação e sorriso nítido.',
-                style: TextStyle(fontSize: 13, color: Colors.black54),
-              ),
-              SizedBox(height: 12),
-              Text(
-                '2. Escolha a tonalidade (BL1 a BL4)',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-              ),
-              SizedBox(height: 2),
-              Text(
-                'Selecione a cor desejada na escala VITA Bleachedguide e gere a simulação com IA.',
-                style: TextStyle(fontSize: 13, color: Colors.black54),
-              ),
-              SizedBox(height: 12),
-              Text(
-                '3. Compare e gere o PDF clínico',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-              ),
-              SizedBox(height: 2),
-              Text(
-                'Use o modo deslizante ou cima/baixo com zoom, adicione observações e compartilhe o relatório.',
-                style: TextStyle(fontSize: 13, color: Colors.black54),
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF5C6BC0),
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10)),
-            ),
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Entendi',
-                style: TextStyle(fontWeight: FontWeight.bold)),
-          ),
-        ],
-      ),
-    );
-  }
-
   // Inicializa e consulta os créditos na nuvem com tolerância de 3 segundos
   Future<void> _inicializarECarregarCreditos({bool isInitial = false}) async {
     final apiKey = _obterApiKeyAtual();
@@ -158,12 +130,12 @@ class _HomeScreenState extends State<HomeScreen>
           _isLoadingCredits = false;
         });
 
-        final bool jaExibiuPopup =
-        boxUser.get('ja_exibiu_popup', defaultValue: false) as bool;
-        if (!jaExibiuPopup && isInitial) {
-          boxUser.put('ja_exibiu_popup', true);
+        final bool jaExibiuOnboarding =
+        boxUser.get('ja_exibiu_onboarding', defaultValue: false) as bool;
+        if (!jaExibiuOnboarding && isInitial) {
+          boxUser.put('ja_exibiu_onboarding', true);
           WidgetsBinding.instance.addPostFrameCallback((_) {
-            _exibirPopupBoasVindas();
+            _exibirGuiaPassoAPasso(primeiraVez: true);
           });
         }
       }
@@ -195,72 +167,254 @@ class _HomeScreenState extends State<HomeScreen>
     }
   }
 
-  // Modal de Boas-Vindas convidando a ativar 1 simulação gratuita via cadastro
-  void _exibirPopupBoasVindas() {
+  // Carrossel interativo de Boas-Vindas e Guia ("Próximo" -> "Próximo" -> "Criar Perfil")
+  void _exibirGuiaPassoAPasso({bool primeiraVez = false}) {
+    final PageController pageController = PageController();
+    int paginaAtual = 0;
+    final bool estaLogado = _obterApiKeyAtual().isNotEmpty;
+
     showDialog(
       context: context,
-      barrierDismissible: false,
-      builder: (context) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Row(
-          children: [
-            Icon(Icons.card_giftcard, color: Color(0xFF5C6BC0), size: 28),
-            SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                'Boas-vindas ao Dental Smile!',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+      barrierDismissible: !primeiraVez,
+      builder: (ctx) => StatefulBuilder(
+        builder: (modalContext, setModalState) {
+          final bool ehUltimaPagina = paginaAtual == _etapasGuia.length - 1;
+
+          return AlertDialog(
+            backgroundColor: Colors.white,
+            insetPadding:
+            const EdgeInsets.symmetric(horizontal: 18, vertical: 24),
+            shape:
+            RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+            contentPadding: const EdgeInsets.fromLTRB(22, 20, 22, 12),
+            content: SizedBox(
+              width: double.maxFinite,
+              height: 410,
+              child: Column(
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        'Passo ${paginaAtual + 1} de ${_etapasGuia.length}',
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.black45,
+                        ),
+                      ),
+                      if (!ehUltimaPagina)
+                        TextButton(
+                          style: TextButton.styleFrom(
+                            padding: EdgeInsets.zero,
+                            minimumSize: const Size(40, 24),
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
+                          onPressed: () {
+                            pageController.animateToPage(
+                              _etapasGuia.length - 1,
+                              duration: const Duration(milliseconds: 300),
+                              curve: Curves.easeInOut,
+                            );
+                          },
+                          child: const Text(
+                            'Pular',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.bold,
+                              color: Color(0xFF5C6BC0),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Expanded(
+                    child: PageView.builder(
+                      controller: pageController,
+                      itemCount: _etapasGuia.length,
+                      onPageChanged: (index) {
+                        setModalState(() => paginaAtual = index);
+                      },
+                      itemBuilder: (context, index) {
+                        final item = _etapasGuia[index];
+                        final Color corDestaque = item['cor'] as Color;
+                        return Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(16),
+                              decoration: BoxDecoration(
+                                color: corDestaque.withOpacity(0.12),
+                                shape: BoxShape.circle,
+                              ),
+                              child: Icon(
+                                item['icone'] as IconData,
+                                color: corDestaque,
+                                size: 42,
+                              ),
+                            ),
+                            const SizedBox(height: 16),
+                            Text(
+                              item['titulo'] as String,
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                fontSize: 19.5,
+                                fontWeight: FontWeight.bold,
+                                color: Colors.black87,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              item['destaque'] as String,
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 14.5,
+                                fontWeight: FontWeight.bold,
+                                color: corDestaque,
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            Text(
+                              item['texto'] as String,
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                fontSize: 14,
+                                color: Colors.black87,
+                                height: 1.45,
+                              ),
+                            ),
+                          ],
+                        );
+                      },
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: List.generate(_etapasGuia.length, (index) {
+                      final bool ativo = index == paginaAtual;
+                      return AnimatedContainer(
+                        duration: const Duration(milliseconds: 220),
+                        margin: const EdgeInsets.symmetric(horizontal: 4),
+                        width: ativo ? 20 : 8,
+                        height: 8,
+                        decoration: BoxDecoration(
+                          color: ativo
+                              ? const Color(0xFF5C6BC0)
+                              : Colors.grey.shade300,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                      );
+                    }),
+                  ),
+                ],
               ),
             ),
-          ],
-        ),
-        content: const Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Ganhe 1 Simulação Gratuita para testar o aplicativo agora mesmo em sua clínica!',
-              style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                  color: Colors.black87),
-            ),
-            SizedBox(height: 12),
-            Text(
-              '1. Crie sua conta rápida de dentista.\n2. Confirme o código de 6 dígitos enviado ao seu e-mail.\n3. Faça sua 1 simulação gratuitamente!',
-              style:
-              TextStyle(fontSize: 13, color: Colors.black54, height: 1.4),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Depois', style: TextStyle(color: Colors.grey)),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF5C6BC0),
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10)),
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-            ),
-            onPressed: () async {
-              Navigator.pop(context);
-              await Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) =>
-                  const PlansScreen(abrirCadastroDireto: true),
+            actionsPadding: const EdgeInsets.fromLTRB(18, 0, 18, 18),
+            actions: [
+              if (!ehUltimaPagina)
+                Row(
+                  children: [
+                    if (paginaAtual > 0)
+                      Expanded(
+                        child: OutlinedButton(
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: Colors.black54,
+                            side: BorderSide(color: Colors.grey.shade300),
+                            padding: const EdgeInsets.symmetric(vertical: 13),
+                            shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12)),
+                          ),
+                          onPressed: () {
+                            pageController.previousPage(
+                              duration: const Duration(milliseconds: 280),
+                              curve: Curves.easeInOut,
+                            );
+                          },
+                          child: const Text('Anterior'),
+                        ),
+                      ),
+                    if (paginaAtual > 0) const SizedBox(width: 10),
+                    Expanded(
+                      flex: 2,
+                      child: ElevatedButton.icon(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF5C6BC0),
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(vertical: 13),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12)),
+                        ),
+                        onPressed: () {
+                          pageController.nextPage(
+                            duration: const Duration(milliseconds: 280),
+                            curve: Curves.easeInOut,
+                          );
+                        },
+                        icon: const Icon(Icons.arrow_forward, size: 18),
+                        label: const Text(
+                          'Próximo',
+                          style: TextStyle(
+                              fontWeight: FontWeight.bold, fontSize: 15),
+                        ),
+                      ),
+                    ),
+                  ],
+                )
+              else
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (!estaLogado) ...[
+                      ElevatedButton.icon(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.teal.shade600,
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(vertical: 13),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12)),
+                        ),
+                        onPressed: () async {
+                          Navigator.pop(ctx);
+                          await Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) =>
+                              const PlansScreen(abrirCadastroDireto: true),
+                            ),
+                          );
+                          _inicializarECarregarCreditos();
+                        },
+                        icon: const Icon(Icons.person_add_alt_1, size: 18),
+                        label: const Text(
+                          'Criar Perfil e Liberar 1 Crédito',
+                          style: TextStyle(
+                              fontWeight: FontWeight.bold, fontSize: 14),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                    ],
+                    OutlinedButton(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: const Color(0xFF3949AB),
+                        side: const BorderSide(color: Color(0xFF5C6BC0)),
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12)),
+                      ),
+                      onPressed: () => Navigator.pop(ctx),
+                      child: Text(
+                        estaLogado ? 'Concluir' : 'Ir para a Tela Inicial',
+                        style: const TextStyle(
+                            fontWeight: FontWeight.bold, fontSize: 14.5),
+                      ),
+                    ),
+                  ],
                 ),
-              );
-              _inicializarECarregarCreditos();
-            },
-            child: const Text('Criar Conta Grátis',
-                style: TextStyle(fontWeight: FontWeight.bold)),
-          ),
-        ],
+            ],
+          );
+        },
       ),
     );
   }
@@ -296,7 +450,7 @@ class _HomeScreenState extends State<HomeScreen>
             ),
             const SizedBox(height: 8),
             const Text(
-              'Cadastre-se e confirme seu e-mail para liberar 1 simulação gratuita!',
+              'Crie seu perfil, confirme o código no seu e-mail e ganhe 1 crédito gratuito para seu teste inicial!',
               style: TextStyle(fontSize: 13, color: Colors.black54),
               textAlign: TextAlign.center,
             ),
@@ -330,7 +484,7 @@ class _HomeScreenState extends State<HomeScreen>
             ),
             const SizedBox(height: 12),
 
-            // Opção 2: Fazer Login (também dá acesso a Esqueci minha senha)
+            // Opção 2: Fazer Login
             ElevatedButton.icon(
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFF5C6BC0),
@@ -418,7 +572,7 @@ class _HomeScreenState extends State<HomeScreen>
         content: Text(
           estaLogado
               ? 'Você utilizou todas as suas simulações. Adquira um novo pacote na loja para continuar!'
-              : 'Sua 1 simulação gratuita está reservada! Para desbloqueá-la, crie sua conta e confirme o código de 6 dígitos enviado para o seu e-mail.',
+              : 'Sua 1 simulação gratuita está reservada! Crie seu perfil e confirme o código de 6 dígitos enviado para o seu e-mail para liberar seu teste inicial.',
           style: const TextStyle(fontSize: 14, height: 1.4),
         ),
         actions: [
@@ -511,163 +665,166 @@ class _HomeScreenState extends State<HomeScreen>
     return Scaffold(
       backgroundColor: Colors.white,
       body: Stack(
+        fit: StackFit.expand,
         children: [
+          // Foto de antes e depois com realce de 70% no fundo
+          Opacity(
+            opacity: 0.70,
+            child: Image.asset(
+              'assets/images/antes_depois.jpg',
+              fit: BoxFit.cover,
+            ),
+          ),
           SafeArea(
             child: Column(
               children: [
-                // Topo com Marca, Guia Rápido e Badge de Créditos / Conta
+                // Topo: Guia à esquerda e Créditos à direita
                 Padding(
                   padding: const EdgeInsets.symmetric(
                       horizontal: 20.0, vertical: 14.0),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Text(
-                            'Dental Smile',
-                            style: TextStyle(
-                              fontSize: 21,
-                              fontWeight: FontWeight.bold,
-                              color: Color(0xFF3949AB),
+                      // Canto esquerdo: Guia Rápido
+                      InkWell(
+                        borderRadius: BorderRadius.circular(20),
+                        onTap: () => _exibirGuiaPassoAPasso(primeiraVez: false),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 14, vertical: 7),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withOpacity(0.92),
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(
+                              color: const Color(0xFF5C6BC0).withOpacity(0.45),
+                              width: 1.2,
                             ),
-                          ),
-                          const SizedBox(width: 8),
-                          InkWell(
-                            borderRadius: BorderRadius.circular(16),
-                            onTap: _exibirGuiaRapido,
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 9, vertical: 4),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFF5C6BC0).withOpacity(0.1),
-                                borderRadius: BorderRadius.circular(16),
-                                border: Border.all(
-                                    color: const Color(0xFF5C6BC0)
-                                        .withOpacity(0.35)),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withOpacity(0.06),
+                                blurRadius: 6,
+                                offset: const Offset(0, 2),
                               ),
-                              child: const Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(Icons.help_outline,
-                                      color: Color(0xFF3949AB), size: 14),
-                                  SizedBox(width: 4),
-                                  Text(
-                                    'Guia',
-                                    style: TextStyle(
-                                      color: Color(0xFF3949AB),
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
+                            ],
                           ),
-                        ],
-                      ),
-                      Container(
-                        decoration: BoxDecoration(
-                          color: !estaLogado
-                              ? const Color(0xFFF3F4F6)
-                              : (saldoZerado
-                              ? Colors.red.shade50
-                              : const Color(0xFF5C6BC0).withOpacity(0.1)),
-                          borderRadius: BorderRadius.circular(20),
-                          border: Border.all(
-                            color: !estaLogado
-                                ? Colors.grey.shade300
-                                : (saldoZerado
-                                ? Colors.red.shade300
-                                : const Color(0xFF5C6BC0)
-                                .withOpacity(0.4)),
-                            width: 1.2,
+                          child: const Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.help_outline,
+                                  color: Color(0xFF3949AB), size: 17),
+                              SizedBox(width: 6),
+                              Text(
+                                'Guia',
+                                style: TextStyle(
+                                  color: Color(0xFF3949AB),
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            InkWell(
-                              borderRadius: const BorderRadius.horizontal(
-                                  left: Radius.circular(20)),
-                              onTap: _mostrarMenuAcessoOuLoja,
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 10, vertical: 6),
-                                child: Row(
-                                  children: [
-                                    Icon(
-                                      !estaLogado
-                                          ? Icons.lock_outline
-                                          : (saldoZerado
-                                          ? Icons.add_shopping_cart
-                                          : Icons.stars),
-                                      color: !estaLogado
-                                          ? Colors.black54
-                                          : (saldoZerado
-                                          ? Colors.red.shade700
-                                          : Colors.amber.shade700),
-                                      size: 16,
-                                    ),
-                                    const SizedBox(width: 5),
-                                    Text(
-                                      !estaLogado ? '1 CR' : '$_creditos CR',
-                                      style: TextStyle(
-                                        color: !estaLogado
-                                            ? Colors.black87
-                                            : (saldoZerado
-                                            ? Colors.red.shade800
-                                            : const Color(0xFF3949AB)),
-                                        fontWeight: FontWeight.bold,
-                                        fontSize: 13,
-                                      ),
-                                    ),
-                                  ],
+                      ),
+
+                      // Canto direito: Apenas quantidade de Créditos
+                      InkWell(
+                        borderRadius: BorderRadius.circular(20),
+                        onTap: _mostrarMenuAcessoOuLoja,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 14, vertical: 7),
+                          decoration: BoxDecoration(
+                            color: !estaLogado
+                                ? Colors.white.withOpacity(0.92)
+                                : (saldoZerado
+                                ? Colors.red.shade50.withOpacity(0.95)
+                                : Colors.white.withOpacity(0.92)),
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(
+                              color: !estaLogado
+                                  ? Colors.grey.shade400
+                                  : (saldoZerado
+                                  ? Colors.red.shade400
+                                  : const Color(0xFF5C6BC0)
+                                  .withOpacity(0.5)),
+                              width: 1.2,
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withOpacity(0.06),
+                                blurRadius: 6,
+                                offset: const Offset(0, 2),
+                              ),
+                            ],
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                !estaLogado
+                                    ? Icons.lock_outline
+                                    : (saldoZerado
+                                    ? Icons.add_shopping_cart
+                                    : Icons.stars),
+                                color: !estaLogado
+                                    ? Colors.black54
+                                    : (saldoZerado
+                                    ? Colors.red.shade700
+                                    : Colors.amber.shade700),
+                                size: 17,
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                !estaLogado ? '1 CR' : '$_creditos CR',
+                                style: TextStyle(
+                                  color: !estaLogado
+                                      ? Colors.black87
+                                      : (saldoZerado
+                                      ? Colors.red.shade800
+                                      : const Color(0xFF3949AB)),
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 13.5,
                                 ),
                               ),
-                            ),
-                            Container(
-                                height: 16,
-                                width: 1,
-                                color: Colors.grey.shade300),
-                            InkWell(
-                              borderRadius: const BorderRadius.horizontal(
-                                  right: Radius.circular(20)),
-                              onTap: _mostrarMenuAcessoOuLoja,
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 10, vertical: 6),
-                                child: Row(
-                                  children: [
-                                    Icon(
-                                      estaLogado
-                                          ? Icons.account_circle
-                                          : Icons.login,
-                                      color: const Color(0xFF3949AB),
-                                      size: 16,
-                                    ),
-                                    const SizedBox(width: 4),
-                                    Text(
-                                      estaLogado ? 'Perfil' : 'Entrar',
-                                      style: const TextStyle(
-                                        color: Color(0xFF3949AB),
-                                        fontWeight: FontWeight.bold,
-                                        fontSize: 12,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
                     ],
                   ),
                 ),
 
-                // Conteúdo Central
+                // Título "Dental Smile" centralizado no terço superior, logo abaixo da barra superior
+                Padding(
+                  padding: const EdgeInsets.only(top: 14.0, bottom: 6.0),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 24, vertical: 10),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withOpacity(0.92),
+                      borderRadius: BorderRadius.circular(20),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withOpacity(0.06),
+                          blurRadius: 8,
+                          offset: const Offset(0, 2),
+                        ),
+                      ],
+                    ),
+                    child: const Text(
+                      'Dental Smile',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 28,
+                        fontWeight: FontWeight.w900,
+                        color: Color(0xFF3949AB),
+                        letterSpacing: 0.5,
+                      ),
+                    ),
+                  ),
+                ),
+
+                // Conteúdo Central com os 4 botões principais
                 Expanded(
                   child: Center(
                     child: SingleChildScrollView(
@@ -685,7 +842,7 @@ class _HomeScreenState extends State<HomeScreen>
                               ),
                               backgroundColor: const Color(0xFF5C6BC0),
                               foregroundColor: Colors.white,
-                              elevation: 2,
+                              elevation: 2.5,
                             ),
                             onPressed: _aoClicarNovaSimulacao,
                             icon: const Icon(Icons.camera_alt_outlined,
@@ -710,11 +867,12 @@ class _HomeScreenState extends State<HomeScreen>
                           OutlinedButton.icon(
                             style: OutlinedButton.styleFrom(
                               minimumSize: const Size(double.infinity, 56),
+                              backgroundColor: Colors.white.withOpacity(0.92),
                               foregroundColor: const Color(0xFF3949AB),
                               side: const BorderSide(
-                                  color: Color(0xFF5C6BC0), width: 1.5),
+                                  color: Color(0xFF5C6BC0), width: 1.6),
                               textStyle: const TextStyle(
-                                  fontSize: 18, fontWeight: FontWeight.w600),
+                                  fontSize: 18, fontWeight: FontWeight.w700),
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(16),
                               ),
@@ -740,7 +898,7 @@ class _HomeScreenState extends State<HomeScreen>
                     padding:
                     const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF3F4F6),
+                      color: Colors.white.withOpacity(0.9),
                       borderRadius: BorderRadius.circular(16),
                       border: Border.all(color: Colors.grey.shade300),
                     ),
@@ -825,7 +983,7 @@ class _HomeScreenState extends State<HomeScreen>
         ),
         backgroundColor: Colors.indigo[400],
         foregroundColor: Colors.white,
-        elevation: 1.5,
+        elevation: 2,
       ),
       onPressed: () => Navigator.pushNamed(context, route),
       icon: Icon(icon, size: 22),

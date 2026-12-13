@@ -58,8 +58,8 @@ class MyApp extends StatelessWidget {
 
         // 6. Ajuste Fino do Sorriso
         '/adjust': (context) {
-          final args =
-          ModalRoute.of(context)?.settings.arguments as Map<String, dynamic>?;
+          final args = ModalRoute.of(context)?.settings.arguments
+          as Map<String, dynamic>?;
 
           final dynamic imageArg = args?['image'];
           File imageFile;
@@ -74,6 +74,8 @@ class MyApp extends StatelessWidget {
           return AdjustSmileScreen(
             image: imageFile,
             region: args?['region'] as Map<String, dynamic>?,
+            initialColor: args?['initialColor'] as String?,
+            simulationId: args?['simulationId'] as String?,
             userEmail: args?['userEmail'] as String?,
           );
         },

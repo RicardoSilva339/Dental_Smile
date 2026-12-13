@@ -22,11 +22,11 @@ app = Flask(__name__)
 # ==============================================================================
 PROMPT_GOLD_HASH = "72574d78fc25"
 PROMPT_VERSION_PADRAO = "v1.2-gold-72574d78fc25"
-RESOLUCAO_PADRAO = "4 MP"
+RESOLUCAO_PADRAO = "2 MP"
 SEED_GOLD = 561870
 
 USAR_POOL_PREMIUM = False
-SEED_FIXA_TESTE = SEED_GOLD
+SEED_FIXA_TESTE = None
 
 # Protecao por variaveis de ambiente: em producao LAB_MODE inicia False e cobra creditos
 LAB_MODE = (os.environ.get("LAB_MODE", "false").strip().lower() == "true")
@@ -50,7 +50,7 @@ SEEDS_BLOQUEADAS_INICIAIS = [
 ]
 
 COMBINACOES_INICIAIS = [
-    ("DS-104", SEED_GOLD, PROMPT_GOLD_HASH, RESOLUCAO_PADRAO, "OURO", "Combinacao ouro inicial: fechamento de diastema e estabilidade em 4 MP", True),
+    ("DS-104", SEED_GOLD, PROMPT_GOLD_HASH, RESOLUCAO_PADRAO, "OURO", "Combinacao ouro inicial: fechamento de diastema e estabilidade em 2 MP", True),
 ]
 
 CASOS_INICIAIS = [
@@ -738,7 +738,7 @@ def init_db():
                         caso_referencia VARCHAR(40) NOT NULL DEFAULT '',
                         seed BIGINT NOT NULL,
                         prompt_hash VARCHAR(32) NOT NULL,
-                        resolution VARCHAR(16) NOT NULL DEFAULT '4 MP',
+                        resolution VARCHAR(16) NOT NULL DEFAULT '2 MP',
                         classificacao VARCHAR(20) NOT NULL DEFAULT 'OBSERVACAO',
                         observacao TEXT,
                         ativa BOOLEAN DEFAULT TRUE,
@@ -771,6 +771,33 @@ def init_db():
                 cur.execute("CREATE INDEX IF NOT EXISTS idx_comb_ativa ON combinacao_catalogo(ativa);")
                 cur.execute("CREATE INDEX IF NOT EXISTS idx_comb_hist_caso ON combinacao_catalogo_historico(caso_referencia, seed);")
 
+                # Garante que a combinacao inicial DS-104 acompanhe a resolucao padrao de 2 MP
+                cur.execute("""
+                    UPDATE combinacao_catalogo
+                    SET resolution = %s,
+                        observacao = %s,
+                        atualizado_em = CURRENT_TIMESTAMP
+                    WHERE caso_referencia = 'DS-104'
+                      AND seed = %s
+                      AND prompt_hash = %s
+                      AND resolution = '4 MP'
+                      AND NOT EXISTS (
+                          SELECT 1 FROM combinacao_catalogo c2
+                          WHERE c2.caso_referencia = 'DS-104'
+                            AND c2.seed = %s
+                            AND c2.prompt_hash = %s
+                            AND c2.resolution = %s
+                      );
+                """, (
+                    RESOLUCAO_PADRAO,
+                    "Combinacao ouro inicial: fechamento de diastema e estabilidade em 2 MP",
+                    SEED_GOLD,
+                    PROMPT_GOLD_HASH,
+                    SEED_GOLD,
+                    PROMPT_GOLD_HASH,
+                    RESOLUCAO_PADRAO
+                ))
+
                 for caso_c, seed_c, hash_c, res_c, class_c, obs_c, ativa_c in COMBINACOES_INICIAIS:
                     cur.execute("""
                         INSERT INTO combinacao_catalogo (caso_referencia, seed, prompt_hash, resolution, classificacao, observacao, ativa)
@@ -789,7 +816,7 @@ def init_db():
                         prompt_version VARCHAR(50) NOT NULL,
                         prompt_hash VARCHAR(32),
                         is_prompt_gold BOOLEAN DEFAULT FALSE,
-                        resolution VARCHAR(16) DEFAULT '4 MP',
+                        resolution VARCHAR(16) DEFAULT '2 MP',
                         prediction_id VARCHAR(100),
                         tempo_segundos NUMERIC(6, 2),
                         raw_w INTEGER,
@@ -806,7 +833,7 @@ def init_db():
                 cur.execute("ALTER TABLE simulacoes ADD COLUMN IF NOT EXISTS caso_referencia VARCHAR(40);")
                 cur.execute("ALTER TABLE simulacoes ADD COLUMN IF NOT EXISTS prompt_hash VARCHAR(32);")
                 cur.execute("ALTER TABLE simulacoes ADD COLUMN IF NOT EXISTS is_prompt_gold BOOLEAN DEFAULT FALSE;")
-                cur.execute("ALTER TABLE simulacoes ADD COLUMN IF NOT EXISTS resolution VARCHAR(16) DEFAULT '4 MP';")
+                cur.execute("ALTER TABLE simulacoes ADD COLUMN IF NOT EXISTS resolution VARCHAR(16) DEFAULT '2 MP';")
                 cur.execute("ALTER TABLE simulacoes ADD COLUMN IF NOT EXISTS raw_w INTEGER;")
                 cur.execute("ALTER TABLE simulacoes ADD COLUMN IF NOT EXISTS raw_h INTEGER;")
                 cur.execute("ALTER TABLE simulacoes ADD COLUMN IF NOT EXISTS arquivo_kb NUMERIC(8, 1);")
@@ -1172,7 +1199,7 @@ def auto_promover_combinacoes():
                         COALESCE(s.caso_referencia, '') AS caso_ref,
                         s.seed_usada,
                         COALESCE(s.prompt_hash, '') AS p_hash,
-                        COALESCE(s.resolution, '4 MP') AS res_norm,
+                        COALESCE(s.resolution, '2 MP') AS res_norm,
                         COUNT(*) FILTER (WHERE s.classificada = TRUE) AS total_avaliadas,
                         ROUND(AVG(s.nota_qualidade)::numeric, 2) AS media_nota,
                         COUNT(*) FILTER (WHERE s.resultado = 'RUIM') AS qtd_ruim,
@@ -1182,13 +1209,13 @@ def auto_promover_combinacoes():
                            ON COALESCE(cc.caso_referencia, '') = COALESCE(s.caso_referencia, '')
                           AND cc.seed = s.seed_usada
                           AND COALESCE(cc.prompt_hash, '') = COALESCE(s.prompt_hash, '')
-                          AND COALESCE(cc.resolution, '4 MP') = COALESCE(s.resolution, '4 MP')
+                          AND COALESCE(cc.resolution, '2 MP') = COALESCE(s.resolution, '2 MP')
                     WHERE s.prompt_hash IS NOT NULL AND s.prompt_hash <> ''
                     GROUP BY
                         COALESCE(s.caso_referencia, ''),
                         s.seed_usada,
                         COALESCE(s.prompt_hash, ''),
-                        COALESCE(s.resolution, '4 MP'),
+                        COALESCE(s.resolution, '2 MP'),
                         cc.classificacao;
                 """)
                 rows = cur.fetchall()

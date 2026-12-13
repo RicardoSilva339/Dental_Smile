@@ -408,6 +408,7 @@ class ApiService {
     }
   }
 
+  // 11. Processar Simulação (com suporte a caso_referencia e overrides de laboratório)
   static Future<dynamic> processSmile({
     required File imageFile,
     String color = 'BL2',
@@ -416,6 +417,11 @@ class ApiService {
     required String apiKey,
     List<double>? mouthBox,
     required String deviceId,
+    String? casoReferencia,
+    int? seed,
+    String? promptVersion,
+    String? promptHash,
+    String? resolution,
   }) async {
     try {
       final url = Uri.parse('$baseUrl/process-smile');
@@ -426,19 +432,30 @@ class ApiService {
       final String effectiveDeviceId =
       deviceId.trim().isNotEmpty ? deviceId.trim() : await _getDeviceId();
 
+      final Map<String, dynamic> payload = {
+        'api_key': apiKey,
+        'device_id': effectiveDeviceId,
+        'image': base64Image,
+        'color': color,
+        'shape': shape,
+        'size': size,
+        if (mouthBox != null) 'mouth_box': mouthBox,
+        if (casoReferencia != null && casoReferencia.trim().isNotEmpty)
+          'caso_referencia': casoReferencia.trim(),
+        if (seed != null) 'seed': seed,
+        if (promptVersion != null && promptVersion.trim().isNotEmpty)
+          'prompt_version': promptVersion.trim(),
+        if (promptHash != null && promptHash.trim().isNotEmpty)
+          'prompt_hash': promptHash.trim(),
+        if (resolution != null && resolution.trim().isNotEmpty)
+          'resolution': resolution.trim(),
+      };
+
       final response = await http
           .post(
         url,
         headers: {'Content-Type': 'application/json'},
-        body: jsonEncode({
-          'api_key': apiKey,
-          'device_id': effectiveDeviceId,
-          'image': base64Image,
-          'color': color,
-          'shape': shape,
-          'size': size,
-          if (mouthBox != null) 'mouth_box': mouthBox,
-        }),
+        body: jsonEncode(payload),
       )
           .timeout(const Duration(seconds: 180));
 
@@ -472,6 +489,13 @@ class ApiService {
           'imagePath': fileProcessed.path,
           'originalImagePath': originalPath,
           'creditos_restantes': data['creditos_restantes'],
+          'simulacao_id': data['simulacao_id'],
+          'seed_usada': data['seed_usada'],
+          'caso_referencia': data['caso_referencia'],
+          'prompt_version': data['prompt_version'],
+          'prompt_hash': data['prompt_hash'],
+          'is_prompt_gold': data['is_prompt_gold'],
+          'resolution': data['resolution'],
         };
       } else {
         return {
@@ -494,6 +518,40 @@ class ApiService {
       }
 
       return {'success': false, 'error': mensagemErro};
+    }
+  }
+
+  // 12. Avaliar Simulação (1 a 5 estrelas + classificação e motivo de falha)
+  static Future<dynamic> avaliarSimulacao({
+    int? simulacaoId,
+    String? predictionId,
+    required int notaQualidade,
+    String? resultado,
+    String? motivoRuim,
+  }) async {
+    try {
+      final url = Uri.parse('$baseUrl/avaliar-simulacao');
+      final response = await http.post(
+        url,
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({
+          if (simulacaoId != null) 'simulacao_id': simulacaoId,
+          if (predictionId != null && predictionId.trim().isNotEmpty)
+            'prediction_id': predictionId.trim(),
+          'nota_qualidade': notaQualidade,
+          if (resultado != null && resultado.trim().isNotEmpty)
+            'resultado': resultado.trim().toUpperCase(),
+          if (motivoRuim != null && motivoRuim.trim().isNotEmpty)
+            'motivo_ruim': motivoRuim.trim().toUpperCase(),
+        }),
+      );
+      return _decodificarJsonSeguro(response.body);
+    } catch (e) {
+      debugPrint("Erro ao avaliar simulação: $e");
+      return {
+        'success': false,
+        'error': 'Falha ao enviar avaliação: $e',
+      };
     }
   }
 }
